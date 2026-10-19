@@ -1,0 +1,425 @@
+@import "tailwindcss";
+
+@theme {
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 1.75rem;
+
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Motion. Both keyframe sets fill their end state ("both") so an element can
+     never flash back to its resting style between animation end and unmount. */
+  --animate-menu-in: menu-in 170ms var(--ease-enter) both;
+  --animate-menu-out: menu-out 130ms var(--ease-exit) both;
+  --animate-dialog-in: dialog-in 200ms var(--ease-enter) both;
+  --animate-dialog-out: dialog-out 150ms var(--ease-exit) both;
+  --animate-overlay-in: overlay-in 200ms ease both;
+  --animate-overlay-out: overlay-out 150ms ease both;
+
+  --color-background: #faf9f7;
+  --color-foreground: #1c1c1a;
+  --color-card: #ffffff;
+  --color-card-foreground: #1c1c1a;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1c1c1a;
+  --color-primary: #1c1c1a;
+  --color-primary-foreground: #faf9f7;
+  --color-secondary: #f0eeea;
+  --color-secondary-foreground: #1c1c1a;
+  --color-muted: #f0eeea;
+  --color-muted-foreground: #6b6a64;
+  --color-accent: #e8e6e0;
+  --color-accent-foreground: #1c1c1a;
+  --color-destructive: #c17b6a;
+  --color-destructive-foreground: #faf9f7;
+  --color-border: rgb(28 28 26 / 0.1);
+  --color-input: rgb(28 28 26 / 0.12);
+  --color-ring: #1c1c1a;
+  --color-income: #4a7a5e;
+  --color-expense: #c17b6a;
+  --color-chart: #1c1c1a;
+  --color-chart-muted: #9c9a92;
+  --color-hero-wash: rgb(28 28 26 / 0.03);
+
+  --shadow-border: 0 0 0 1px rgb(28 28 26 / 0.08);
+  --shadow-border-hover: 0 0 0 1px rgb(28 28 26 / 0.14);
+  --shadow-popover:
+    0 0 0 1px rgb(28 28 26 / 0.08), 0 16px 40px -12px rgb(0 0 0 / 0.08);
+}
+
+.dark {
+  --color-background: #0b0b0a;
+  --color-foreground: #f3f1eb;
+  --color-card: #141413;
+  --color-card-foreground: #f3f1eb;
+  --color-popover: #1b1b19;
+  --color-popover-foreground: #f3f1eb;
+  --color-primary: #ece8df;
+  --color-primary-foreground: #141413;
+  --color-secondary: #1c1c19;
+  --color-secondary-foreground: #f3f1eb;
+  --color-muted: #1c1c19;
+  --color-muted-foreground: #9c9a92;
+  --color-accent: #232320;
+  --color-accent-foreground: #f3f1eb;
+  --color-destructive: #c17b6a;
+  --color-destructive-foreground: #f3f1eb;
+  --color-border: rgb(243 241 235 / 0.1);
+  --color-input: rgb(243 241 235 / 0.12);
+  --color-ring: #ece8df;
+  --color-income: #7d9b84;
+  --color-expense: #c17b6a;
+  --color-chart: #ece8df;
+  --color-chart-muted: #6f6d66;
+  --color-hero-wash: rgb(236 232 223 / 0.045);
+
+  --shadow-border: 0 0 0 1px rgb(243 241 235 / 0.08);
+  --shadow-border-hover: 0 0 0 1px rgb(243 241 235 / 0.14);
+  --shadow-popover:
+    0 0 0 1px rgb(243 241 235 / 0.08), 0 16px 40px -12px rgb(0 0 0 / 0.5);
+}
+
+/* ---------------------------------------------------------------------------
+   Keyframes
+   --------------------------------------------------------------------------- */
+
+/* Menus, selects, dialogs: fade + scale. The popper anchors the element, so we
+   only touch `transform` here and let `transform-origin` come from Radix. */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes menu-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dialog-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Page sections settle in, one after another. */
+@keyframes folio-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes folio-month-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Splash screen sequence. */
+@keyframes splash-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splash-word {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes splash-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes splash-glow {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes splash-exit {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes splash-exit-content {
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Base
+   --------------------------------------------------------------------------- */
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+    /* Android: kill pull-to-refresh (it would reload the app) and the blue
+       tap flash. No effect on desktop. */
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Layered (not global) so per-element Tailwind transitions still win. */
+  button,
+  [role="button"],
+  a,
+  input,
+  select {
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      box-shadow 150ms ease,
+      opacity 150ms ease;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0.55;
+    cursor: pointer;
+  }
+
+  .dark input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-dock {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  /* Clears the Android/iOS status bar when the window is edge-to-edge
+     (viewport-fit=cover). Collapses to plain 0.75rem where env() is 0,
+     i.e. desktop — so its layout there never changes. */
+  .pt-safe-top {
+    padding-top: calc(0.75rem + env(safe-area-inset-top));
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Component animations
+   --------------------------------------------------------------------------- */
+
+/* Zoom origins are set in the menu/select components: Radix computes where the
+   trigger sits, so panels grow from / shrink back to their anchor instead of
+   jumping around their own centre. */
+
+.folio-enter {
+  animation: folio-enter 450ms var(--ease-enter) both;
+}
+
+.folio-enter-2 {
+  animation-delay: 60ms;
+}
+.folio-enter-3 {
+  animation-delay: 120ms;
+}
+.folio-enter-4 {
+  animation-delay: 180ms;
+}
+.folio-enter-5 {
+  animation-delay: 240ms;
+}
+
+.folio-month {
+  animation: folio-month-in 300ms var(--ease-enter) both;
+}
+
+/* Page transition: subtle fade on tab switch. No translate — avoids the
+   "reload" feel that a vertical shift creates. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-enter {
+  animation: page-in 200ms var(--ease-enter) both;
+}
+
+/* Splash */
+.splash {
+  animation: splash-in 300ms ease both;
+}
+
+.splash-exit {
+  animation: splash-exit 450ms ease both;
+}
+
+.splash-mark {
+  animation: splash-mark 750ms var(--ease-enter) both;
+}
+
+.splash-exit .splash-mark,
+.splash-exit .splash-word,
+.splash-exit .splash-track {
+  animation: splash-exit-content 400ms var(--ease-exit) both;
+}
+
+.splash-word {
+  animation: splash-word 550ms var(--ease-enter) 260ms both;
+}
+
+.splash-track {
+  animation: splash-in 300ms ease 150ms both;
+}
+
+.splash-track > span {
+  animation: splash-bar 1300ms var(--ease-enter) 150ms both;
+}
+
+.splash-glow {
+  animation: splash-glow 3.2s ease-in-out 400ms infinite;
+}
+
+/* Reduced motion: keep state changes (Radix still needs animationend to
+   unmount) but collapse every duration. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

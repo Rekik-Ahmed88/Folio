@@ -1,0 +1,9 @@
+# Node
+node_modules
+dist
+
+# Tauri / Rust build output
+src-tauri/target
+
+# Android build caches not covered by the generated gitignores
+.kotlin
