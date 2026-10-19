@@ -34,14 +34,27 @@ const NAV = [
 
 type NavItem = (typeof NAV)[number];
 
-function Logo({ className, textClassName }: { className?: string; textClassName?: string }) {
+function Logo({
+  className,
+  textClassName,
+  iconClassName,
+}: {
+  className?: string;
+  textClassName?: string;
+  iconClassName?: string;
+}) {
   return (
-    <Link to="/" className={cn("flex items-center gap-2.5", className)}>
-      <span className="flex size-8 items-center justify-center rounded-sm bg-primary text-primary-foreground">
+    <div className={cn("flex items-center gap-2.5", className)}>
+      <span
+        className={cn(
+          "flex size-8 items-center justify-center rounded-sm bg-primary text-primary-foreground",
+          iconClassName,
+        )}
+      >
         <Wallet className="size-4" />
       </span>
       <span className={cn("font-serif tracking-tight", textClassName)}>Folio</span>
-    </Link>
+    </div>
   );
 }
 
@@ -199,7 +212,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
               </Button>
             )}
-            <Logo className="shrink-0 md:hidden" textClassName="text-lg" />
+            <Logo
+              className="shrink-0 md:hidden"
+              textClassName="text-lg"
+              iconClassName={isAndroid() ? "size-6" : undefined}
+            />
             <div className="hidden min-w-0 flex-1 md:block">
               <MonthSwitcher />
             </div>
@@ -209,20 +226,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 size="sm"
                 onClick={openCreate}
-                className="hidden sm:inline-flex"
-              >
-                <Plus />
-                Add transaction
-              </Button>
-              <Button
-                data-tour="add"
-                type="button"
-                size="icon"
-                onClick={openCreate}
-                className="sm:hidden"
                 aria-label="Add transaction"
               >
                 <Plus />
+                <span className="hidden sm:inline">Add transaction</span>
               </Button>
               <Button
                 data-tour="settings"
