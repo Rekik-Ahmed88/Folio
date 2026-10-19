@@ -26,7 +26,7 @@ export function BudgetsPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="font-serif text-2xl tracking-tight">Budgets</h1>
-      <Card>
+      <Card className="folio-enter">
         <CardContent className="pt-5">
           <p className="text-sm text-muted-foreground">Monthly envelope</p>
           <p className="mt-2 font-serif text-3xl tracking-tight tabular">
@@ -49,7 +49,7 @@ export function BudgetsPage() {
         </CardContent>
       </Card>
 
-      <ul className="flex flex-col gap-2">
+      <ul className="folio-enter folio-enter-2 flex flex-col gap-2">
         {EXPENSE_CATEGORIES.map((cat) => {
           const row = stats.byExpenseCategory.find((c) => c.id === cat.id);
           const spent = row?.amount ?? 0;

@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Download,
+  Compass,
   Moon,
   RotateCcw,
   Sun,
@@ -81,6 +82,18 @@ export function SettingsDialog({
             <DialogTitle>Settings</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              className="justify-start"
+              onClick={() => {
+                onOpenChange(false);
+                window.dispatchEvent(new Event("folio:start-tour"));
+              }}
+            >
+              <Compass className="size-4" />
+              Take the tour
+            </Button>
             <Button
               type="button"
               variant="ghost"

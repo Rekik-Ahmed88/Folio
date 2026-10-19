@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { currentMonthKey } from "./format";
-import { SEED_ACCOUNTS, SEED_BUDGETS, SEED_GOALS, SEED_STARTING_BALANCE, SEED_TRANSACTIONS } from "./seed";
+import { SEED_ACCOUNTS, SEED_BUDGETS, SEED_GOALS, SEED_STARTING_BALANCE, SEED_TRANSACTIONS, buildSeedTransactions } from "./seed";
 import type { Account, Budget, ExpenseCategory, FinanceSnapshot, Goal, Transaction } from "./types";
 
 export type FinanceState = {
@@ -137,7 +137,7 @@ export const useFinanceStore = create<FinanceState>((set) => ({
     })),
   restoreDemo: () =>
     set({
-      transactions: SEED_TRANSACTIONS,
+      transactions: buildSeedTransactions(),
       budgets: SEED_BUDGETS,
       startingBalance: SEED_STARTING_BALANCE,
       goals: SEED_GOALS,

@@ -44,7 +44,7 @@ export function OverviewPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Overview</h1>
-      <section className="relative overflow-hidden rounded-2xl bg-card px-5 py-6 shadow-[var(--shadow-border)] sm:px-8 sm:py-8">
+      <section className="folio-enter relative overflow-hidden rounded-2xl bg-card px-5 py-6 shadow-[var(--shadow-border)] sm:px-8 sm:py-8">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-24 -left-16 size-72 rounded-full bg-hero-wash blur-2xl"
@@ -73,7 +73,7 @@ export function OverviewPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-5">
+      <section className="folio-enter folio-enter-2 grid gap-4 lg:grid-cols-5">
         <Card className="min-w-0 lg:col-span-3">
           <CardHeader>
             <CardTitle>Cash flow</CardTitle>
@@ -97,7 +97,7 @@ export function OverviewPage() {
         </Card>
       </section>
 
-      <section>
+      <section className="folio-enter folio-enter-3">
         <Card>
           <CardHeader className="flex-row items-center justify-between">
             <div>
@@ -161,7 +161,7 @@ export function OverviewPage() {
           </CardContent>
         </Card>
       </section>
-      <section>
+      <section className="folio-enter folio-enter-4">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

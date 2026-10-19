@@ -97,7 +97,7 @@ export function ActivityPage() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="font-serif text-2xl tracking-tight">Activity</h1>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="folio-enter flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -150,7 +150,7 @@ export function ActivityPage() {
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="folio-enter folio-enter-2 flex flex-col gap-6">
           {groups.map(([date, items]) => {
             const dayNet = items.reduce(
               (s, t) => s + (t.type === "income" ? t.amount : -t.amount),

@@ -18,6 +18,7 @@ import { AccountDialog } from "@/components/layout/account-dialog";
 import { PageTransition } from "@/components/layout/page-transition";
 import { SettingsDialog } from "@/components/layout/settings-dialog";
 import { SplashScreen } from "@/components/layout/splash-screen";
+import { TourGuide } from "@/components/layout/tour-guide";
 import { Button } from "@/components/ui/button";
 import { useFinanceStore } from "@/lib/finance/store";
 import { useFinanceUi } from "@/lib/finance/ui";
@@ -61,6 +62,7 @@ function NavLink({
     return (
       <Link
         to={item.to}
+        data-tour={item.label.toLowerCase()}
         className={cn(
           "flex h-12 flex-col items-center justify-center gap-0.5 text-xs font-medium",
           active ? "text-foreground" : "text-muted-foreground",
@@ -75,6 +77,7 @@ function NavLink({
   return (
     <Link
       to={item.to}
+      data-tour={item.label.toLowerCase()}
       title={collapsed ? item.label : undefined}
       className={cn(
         "flex h-11 items-center rounded-md text-sm font-medium transition-colors duration-150",
@@ -159,6 +162,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </div>
         <button
+          data-tour="settings"
           type="button"
           onClick={() => setSettingsOpen(true)}
           title={!sidebarOpen ? "Settings" : undefined}
@@ -198,6 +202,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1">
               <Button
+                data-tour="add"
                 type="button"
                 size="sm"
                 onClick={openCreate}
@@ -207,6 +212,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 Add transaction
               </Button>
               <Button
+                data-tour="add"
                 type="button"
                 size="icon"
                 onClick={openCreate}
@@ -241,6 +247,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
           <li>
             <button
+              data-tour="settings"
               type="button"
               onClick={() => setSettingsOpen(true)}
               className="flex h-12 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -255,6 +262,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <TransactionDialog />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       <AccountDialog open={accountDialogOpen} onOpenChange={setAccountDialogOpen} />
+      <TourGuide />
     </div>
   );
 }

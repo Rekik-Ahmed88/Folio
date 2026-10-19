@@ -32,7 +32,7 @@ export function InsightsPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="font-serif text-2xl tracking-tight">Insights</h1>
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="folio-enter grid gap-3 sm:grid-cols-3">
         <StatCard
           label="Savings rate"
           value={
@@ -65,7 +65,7 @@ export function InsightsPage() {
         />
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2">
+      <section className="folio-enter folio-enter-2 grid gap-3 sm:grid-cols-2">
         <DeltaCard
           label="Income vs last month"
           value={delta.incomeDelta}
@@ -78,7 +78,7 @@ export function InsightsPage() {
         />
       </section>
 
-      <Card className="min-w-0">
+      <Card className="folio-enter folio-enter-3 min-w-0">
         <CardHeader>
           <CardTitle>Income and spend</CardTitle>
           <p className="text-sm text-muted-foreground">Six-month comparison</p>
@@ -126,7 +126,7 @@ export function InsightsPage() {
         </CardContent>
       </Card>
 
-      <section className="grid gap-3 sm:grid-cols-2">
+      <section className="folio-enter folio-enter-4 grid gap-3 sm:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Largest expense</CardTitle>
