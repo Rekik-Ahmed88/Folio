@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { useFinanceStore } from "@/lib/finance/store";
 import { useFinanceUi } from "@/lib/finance/ui";
 import { cn } from "@/lib/utils";
+import { isAndroid } from "@/lib/platform";
 
 const NAV = [
   { to: "/", label: "Overview", icon: LayoutGrid },
@@ -185,17 +186,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <header className="sticky top-0 z-10 border-b border-border/80 bg-background px-4 pt-safe-top pb-3 md:px-8">
           <div className="mx-auto flex max-w-5xl items-center gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="hidden shrink-0 md:inline-flex"
-              onClick={toggleSidebar}
-              aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-              title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-            >
-              {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-            </Button>
+            {!isAndroid() && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="hidden shrink-0 md:inline-flex"
+                onClick={toggleSidebar}
+                aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+                title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+              >
+                {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+              </Button>
+            )}
             <Logo className="shrink-0 md:hidden" textClassName="text-lg" />
             <div className="hidden min-w-0 flex-1 md:block">
               <MonthSwitcher />
@@ -221,6 +224,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Plus />
               </Button>
+              <Button
+                data-tour="settings"
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setSettingsOpen(true)}
+                className="md:hidden"
+                aria-label="Settings"
+              >
+                <Settings />
+              </Button>
             </div>
           </div>
           <div className="mx-auto mt-2 flex max-w-5xl justify-center md:hidden">
@@ -239,30 +253,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           splashDone ? "opacity-100" : "opacity-0",
         )}
       >
-        <ul className="grid grid-cols-5">
+        <ul className="grid grid-cols-4">
           {NAV.map((item) => (
             <li key={item.to}>
               <NavLink item={item} pathname={pathname} layout="dock" />
             </li>
           ))}
-          <li>
-            <button
-              data-tour="settings"
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="flex h-12 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <Settings className="size-4" />
-              Settings
-            </button>
-          </li>
         </ul>
       </nav>
 
       <TransactionDialog />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       <AccountDialog open={accountDialogOpen} onOpenChange={setAccountDialogOpen} />
-      <TourGuide />
+      <TourGuide ready={splashDone} />
     </div>
   );
 }

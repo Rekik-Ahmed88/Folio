@@ -59,12 +59,15 @@ const TOUR_EVENT = "folio:start-tour";
  * centered card. Runs once (remembered in localStorage) and can be re-triggered
  * by dispatching the `folio:start-tour` window event.
  */
-export function TourGuide() {
+export function TourGuide({ ready = true }: { ready?: boolean }) {
   const [active, setActive] = useState(false);
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
 
   useEffect(() => {
+    // Only start once the splash has cleared, so the tour never pops up
+    // before/around the splash screen.
+    if (!ready) return;
     if (!localStorage.getItem(TOUR_KEY)) setActive(true);
     const onStart = () => {
       setStep(0);
@@ -72,7 +75,7 @@ export function TourGuide() {
     };
     window.addEventListener(TOUR_EVENT, onStart);
     return () => window.removeEventListener(TOUR_EVENT, onStart);
-  }, []);
+  }, [ready]);
 
   const current = STEPS[step];
 
