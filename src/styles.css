@@ -259,9 +259,21 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-
   * {
     border-color: var(--color-border);
+  }
+
+  /* Webview app: no native page scrollbar (Android shows an ugly one).
+     Inner scroll regions (dialogs, dropdowns) keep their own overflow. */
+  html,
+  body {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
   }
 
   body {
