@@ -13,7 +13,7 @@ use nsh_core::{
 use crate::{
     export, finance,
     store::{self, Sheet},
-    toasts,
+    toasts, tour,
     ui::{self, SERIF, Variant, btn, icon, modal, modal_choice, modal_header, muted},
 };
 
@@ -52,6 +52,10 @@ pub fn settings_dialog() -> impl IntoElement {
             .child(
                 view()
                     .gap_1()
+                    .child(entry(ui::COMPASS, "Take the tour", || {
+                        close();
+                        tour::start();
+                    }))
                     .child(when(dark, || entry(ui::SUN, "Light mode", toggle_theme))
                         .otherwise(|| entry(ui::MOON, "Dark mode", toggle_theme)))
                     .child(entry(ui::DOWNLOAD, "Export data", export_data))
@@ -170,6 +174,13 @@ fn import_data() {
 }
 
 fn toggle_theme() {
-    let next = if untracked(dark) { Appearance::Light } else { Appearance::Dark };
-    set_color_scheme(next);
+    let light = untracked(dark);
+    store::remember("theme", if light { "light" } else { "dark" });
+    set_color_scheme(if light { Appearance::Light } else { Appearance::Dark });
+}
+
+/// Shows the theme picked last: dark until the light one was, as the web app.
+pub fn restore_theme() {
+    let light = store::recall("theme").as_deref() == Some("light");
+    set_color_scheme(if light { Appearance::Light } else { Appearance::Dark });
 }

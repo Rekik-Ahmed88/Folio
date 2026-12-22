@@ -50,6 +50,12 @@ account. Entries of an account that is gone show in every account too; the Tauri
 app hides them. The starting balance and the budgets are the ledger's, not an
 account's, as in the Tauri app.
 
+## Kept between starts
+
+The account and the theme picked, whether the sidebar is folded and whether the
+tour was seen are rows of the database's `settings` table (`store::remember`).
+To see the first-run tour by itself again, delete the row `tour`.
+
 ## Export and import
 
 Settings writes and reads the current app's own JSON format, so a ledger moves
@@ -60,5 +66,4 @@ nsh has no save dialog there (`src/export.rs`).
 
 ## Not in the prototype
 
-Scanning with a desktop's webcam, the first-run tour, the splash screen, folding
-the sidebar away.
+Scanning with a desktop's webcam.

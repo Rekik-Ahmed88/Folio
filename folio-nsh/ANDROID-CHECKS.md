@@ -7,9 +7,23 @@ once it works.
 Install with `adb install -r ".nsh/out/Folio Preview.apk"` after
 `./package.sh android`. Export first: several checks replace the ledger.
 
+## Start and tour
+
+- [ ] The splash screen follows the system's own without a flash of another
+      color, moves smoothly, and gives way to the page after two seconds.
+- [ ] On a fresh install the tour starts by itself after it. The frame sits
+      exactly around each dock button, the Add button and the gear (also with a
+      camera cutout and with gesture and three-button navigation), and glides
+      between them.
+- [ ] Turning the phone moves the frame to where its target went.
+- [ ] Back ends the tour, not the app. After a restart it does not come back.
+- [ ] Settings > **Take the tour** starts it over.
+- [ ] On its side, or on a tablet, the sidebar shows without the button that
+      folds it.
+
 ## Settings
 
-- [ ] The dialog shows seven entries and fits the screen; the ones that ask a
+- [ ] The dialog shows eight entries and fits the screen; the ones that ask a
       question come back to Settings.
 - [ ] **Export data** says "Data exported to Downloads" with no permission
       prompt, and the Files app shows `folio-export-<date>.json` in Downloads
@@ -25,6 +39,8 @@ Install with `adb install -r ".nsh/out/Folio Preview.apk"` after
 - [ ] Android's Back in the picker imports nothing and leaves the app usable.
 - [ ] **Clear all data**, then a restart: the ledger is still empty.
 - [ ] **Restore demo** brings the entries back and keeps a changed budget.
+- [ ] **Light mode**, then a restart: still light, from the splash screen on, with
+      readable status bar icons.
 - [ ] Back closes a question or Settings, not the app.
 
 ## Accounts

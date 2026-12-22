@@ -18,10 +18,12 @@ mod overview;
 pub mod scanner;
 mod settings;
 mod shell;
+mod splash;
 mod store;
 pub mod sync;
 mod sync_dialog;
 mod toasts;
+mod tour;
 mod transaction_dialog;
 mod ui;
 
@@ -42,12 +44,13 @@ fn components(components: &nsh::Components) {
 
 #[component]
 pub fn App() -> impl IntoElement {
+    settings::restore_theme();
     let content = || {
         view()
             .flex_1()
             .bg(move || theme().background)
             .text_color(move || theme().foreground)
-            .child(shell::shell())
+            .child(splash::behind_splash(shell::shell()))
     };
     app_window()
         .id("main")

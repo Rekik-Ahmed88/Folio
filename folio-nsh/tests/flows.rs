@@ -3,27 +3,49 @@
 //! is on December 22, 2026.
 
 use std::{
+    path::Path,
     sync::{Mutex, MutexGuard, atomic::Ordering},
     time::Duration,
 };
 
 use chrono::NaiveDate;
 use folio_nsh::{db::Snapshot, finance, scanner, sync};
-use nsh_core::{picker::PickedFile, prelude::*};
+use nsh_core::{
+    picker::PickedFile,
+    platform::{Idiom, Os},
+    prelude::*,
+};
 use nsh_engine::{EngineConfig, Root};
 use nsh_testing::Headless;
 
 const GONE: Duration = Duration::from_secs(5);
 
 fn start(width: f32, height: f32) -> Headless {
+    open(width, height, None)
+}
+
+/// Opens the app, on the ledger in the folder `data` if any, and waits until
+/// the splash screen is gone.
+fn open(width: f32, height: f32, data: Option<&Path>) -> Headless {
     finance::FIXED_TODAY.get_or_init(|| NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
     let config = EngineConfig {
         viewport: Size::new(px(width), px(height)),
+        data_dir: data.map(Path::to_owned),
         ..EngineConfig::new(Root::of::<folio_nsh::App>())
     };
     let mut app = Headless::start(config).unwrap();
+    app.wait_for("id:splash").unwrap();
+    app.wait_for_gone("id:splash", GONE).unwrap();
     app.wait_for("Cash flow").unwrap();
     app
+}
+
+/// Where a view is in the window: left, top, width, height.
+fn place(app: &Headless, selector: &str) -> [f32; 4] {
+    let id = app.screen().id(selector).unwrap();
+    let node = app.screen().layout_nodes().into_iter().find(|n| n.id == id).unwrap();
+    let b = node.bounds;
+    [b.origin.x, b.origin.y, b.size.width, b.size.height].map(f32::from)
 }
 
 fn shown(app: &Headless, id: &str) -> String {
@@ -703,4 +725,136 @@ fn a_deadline_is_kept_cleared_and_picked() {
     app.wait_for("Pick a date").unwrap();
     app.press("role:button[Save]").unwrap();
     app.wait_for_gone("Due 2026-08-20", GONE).unwrap();
+}
+
+#[test]
+fn the_sidebar_folds_to_its_icons() {
+    let mut app = start(1100.0, 800.0);
+    assert_eq!(place(&app, "id:sidebar")[2], 224.0);
+    app.press("role:button[Collapse sidebar]").unwrap();
+    app.wait_for("role:button[Expand sidebar]").unwrap();
+    app.wait_for_gone("id:account-name", GONE).unwrap();
+    assert_eq!(place(&app, "id:sidebar")[2], 64.0);
+    // The buttons keep their names, and work.
+    app.press("role:button[Budgets]").unwrap();
+    app.wait_for("Monthly envelope").unwrap();
+    app.press("id:account").unwrap();
+    app.wait_for("role:dialog[Accounts]").unwrap();
+    app.press("role:button[Close]").unwrap();
+    app.wait_for_gone("role:dialog[Accounts]", GONE).unwrap();
+    app.press("role:button[Expand sidebar]").unwrap();
+    app.wait_for("id:account-name").unwrap();
+    assert_eq!(place(&app, "id:sidebar")[2], 224.0);
+}
+
+#[test]
+fn a_folded_sidebar_names_what_the_pointer_rests_on() {
+    let mut app = start(1100.0, 800.0);
+    app.set_environment("a desktop", |e| {
+        e.os = Os::Linux;
+        e.idiom = Idiom::Desktop;
+    })
+    .unwrap();
+    app.press("role:button[Collapse sidebar]").unwrap();
+    app.wait_for("role:button[Expand sidebar]").unwrap();
+    assert!(!app.shows("Insights"));
+    app.hover("role:button[Insights]").unwrap();
+    app.wait_for("text:Insights").unwrap();
+}
+
+/// Starts the tour from Settings.
+fn tour(width: f32) -> Headless {
+    let mut app = settings(width);
+    app.press("role:button[Take the tour]").unwrap();
+    app.wait_for("role:dialog[Folio tour]").unwrap();
+    app.wait_for_gone("role:dialog[Settings]", GONE).unwrap();
+    app
+}
+
+/// Waits until the tour's frame is 6 pt around the button `target`.
+fn framed(app: &mut Headless, target: &str) {
+    app.wait_for("id:tour-frame").unwrap();
+    app.wait(Duration::from_millis(400)).unwrap();
+    let [x, y, w, h] = place(app, "id:tour-frame");
+    let [left, top, width, height] = place(app, &format!("role:button[{target}]"));
+    assert_eq!([x + 6.0, y + 6.0, w - 12.0, h - 12.0], [left, top, width, height], "{target}");
+}
+
+#[test]
+fn the_tour_points_at_each_part_and_ends() {
+    for width in [1100.0, 390.0] {
+        let mut app = tour(width);
+        assert_eq!(shown(&app, "tour-title"), "Welcome to Folio");
+        let names = ["Overview", "Activity", "Budgets", "Insights", "Add transaction", "Settings"];
+        for (i, name) in names.into_iter().enumerate() {
+            app.press("role:button[Next]").unwrap();
+            app.wait_for(&format!("{} / 8", i + 2)).unwrap();
+            framed(&mut app, name);
+        }
+        app.press("role:button[Back]").unwrap();
+        app.wait_for("6 / 8").unwrap();
+        framed(&mut app, "Add transaction");
+        app.press("role:button[Next]").unwrap();
+        app.press("role:button[Next]").unwrap();
+        app.wait_for("You're all set").unwrap();
+        app.wait_for_gone("id:tour-frame", GONE).unwrap();
+        app.press("role:button[Start using Folio]").unwrap();
+        app.wait_for_gone("role:dialog[Folio tour]", GONE).unwrap();
+    }
+}
+
+#[test]
+fn the_tour_follows_the_window_and_can_be_skipped() {
+    let mut app = tour(1100.0);
+    app.press("role:button[Next]").unwrap();
+    framed(&mut app, "Overview");
+    // The sidebar makes way for the dock.
+    app.set_viewport(Size::new(px(400.0), px(800.0))).unwrap();
+    app.wait_for_gone("id:sidebar", GONE).unwrap();
+    framed(&mut app, "Overview");
+    app.set_viewport(Size::new(px(1000.0), px(900.0))).unwrap();
+    app.wait_for("id:sidebar").unwrap();
+    framed(&mut app, "Overview");
+    for _ in 0..5 {
+        app.press("role:button[Next]").unwrap();
+    }
+    framed(&mut app, "Settings");
+    app.set_viewport(Size::new(px(1000.0), px(700.0))).unwrap();
+    framed(&mut app, "Settings");
+    app.press("role:button[Skip tour]").unwrap();
+    app.wait_for_gone("role:dialog[Folio tour]", GONE).unwrap();
+    // It starts over.
+    app.press("role:button[Settings]").unwrap();
+    app.press("role:button[Take the tour]").unwrap();
+    app.wait_for("1 / 8").unwrap();
+    app.back().unwrap();
+    app.wait_for_gone("role:dialog[Folio tour]", GONE).unwrap();
+}
+
+#[test]
+fn a_restart_remembers_the_tour_the_sidebar_and_the_theme() {
+    let dir = scratch("restart");
+    let mut app = open(1100.0, 800.0, Some(&dir));
+    // Left halfway, the tour comes back.
+    app.wait_for("1 / 8").unwrap();
+    app.press("role:button[Next]").unwrap();
+    app.wait_for("2 / 8").unwrap();
+    drop(app);
+    let mut app = open(1100.0, 800.0, Some(&dir));
+    app.wait_for("1 / 8").unwrap();
+    app.press("role:button[Skip tour]").unwrap();
+    app.wait_for_gone("role:dialog[Folio tour]", GONE).unwrap();
+    app.press("role:button[Collapse sidebar]").unwrap();
+    app.wait_for("role:button[Expand sidebar]").unwrap();
+    app.press("role:button[Settings]").unwrap();
+    app.press("role:button[Light mode]").unwrap();
+    app.wait_for("role:button[Dark mode]").unwrap();
+    drop(app);
+    let mut app = open(1100.0, 800.0, Some(&dir));
+    app.wait(Duration::from_millis(500)).unwrap();
+    assert_eq!(app.screen().count("role:dialog[Folio tour]").unwrap(), 0);
+    assert_eq!(place(&app, "id:sidebar")[2], 64.0);
+    app.press("role:button[Settings]").unwrap();
+    app.wait_for("role:button[Dark mode]").unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
 }

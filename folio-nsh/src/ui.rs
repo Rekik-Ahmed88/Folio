@@ -1,7 +1,7 @@
 //! The app's look: tokens, icons and the styled parts the pages share
 //! (the web app's `src/components/ui`).
 
-use nsh_base::{ButtonElement, SelectItem, button, dialog, input, select, theme};
+use nsh_base::{ButtonElement, SelectItem, button, dialog, input, select, theme, tooltip};
 use nsh_core::{
     element::{AdaptiveColor, FontAsset, Image, ImageAsset},
     prelude::*,
@@ -19,6 +19,11 @@ pub fn token(name: &str) -> AdaptiveColor {
 /// Tailwind classes, for what follows the window's width (`sm:`, `lg:`).
 pub fn tw(classes: &'static str) -> Option<SharedString> {
     Some(classes.into())
+}
+
+/// Room for the sidebar (Tailwind's `md`).
+pub fn wide() -> bool {
+    window().width >= px(768.0)
 }
 
 /// `color` as it is in the appearance shown, for the parts of a native field
@@ -46,15 +51,19 @@ icons! {
     CHEVRON_DOWN = "icons/chevron-down.svg",
     CHEVRON_LEFT = "icons/chevron-left.svg",
     CHEVRON_RIGHT = "icons/chevron-right.svg",
+    COMPASS = "icons/compass.svg",
     DOWNLOAD = "icons/download.svg",
     ELLIPSIS = "icons/ellipsis.svg",
     FILE_UP = "icons/file-up.svg",
+    FOLD = "icons/fold.svg",
     GRID = "icons/layout-grid.svg",
     KEY_ROUND = "icons/key-round.svg",
     KEYBOARD = "icons/keyboard.svg",
     LIST = "icons/list.svg",
     LOADER = "icons/loader-circle.svg",
     MOON = "icons/moon.svg",
+    PANEL_CLOSE = "icons/panel-left-close.svg",
+    PANEL_OPEN = "icons/panel-left-open.svg",
     PENCIL = "icons/pencil.svg",
     PIGGY = "icons/piggy-bank.svg",
     PLUS = "icons/plus.svg",
@@ -322,6 +331,23 @@ pub fn dropdown(
         .backdrop_class("bg-black/50")
         .item_class("rounded-sm px-3 py-2.5 text-sm focus:bg-accent selected:font-medium")
         .trigger(trigger(title, CHEVRON_DOWN))
+}
+
+/// What the pointer resting on an element shows beside it, while `on()`.
+pub fn hint(
+    label: impl Fn() -> String + 'static,
+    placement: Placement,
+    on: impl Fn() -> bool + 'static,
+) -> impl IntoTooltip {
+    tooltip()
+        .placement(placement)
+        .offset(px(8.0))
+        .disabled(move || !on())
+        .app_class(tw("rounded-sm bg-popover px-2.5 py-1.5 ring-1 ring-hairline shadow-lg transition \
+                duration-150"))
+        .starting_class("opacity-0")
+        .ending_class("opacity-0")
+        .child(text(label).text_xs().text_color(move || theme().popover_foreground))
 }
 
 // ── Popups and dialogs ──────────────────────────────────────────────────────

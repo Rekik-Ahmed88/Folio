@@ -87,6 +87,28 @@ fn setting(conn: &Connection, key: &str) -> Option<String> {
     conn.query_row("SELECT value FROM settings WHERE key = ?", [key], |r| r.get(0)).ok()
 }
 
+/// Whether there is a database, so that [`remember`] lasts.
+pub fn remembers() -> bool {
+    ledger().with_untracked(|l| l.conn.is_some())
+}
+
+/// Keeps `value` for the next starts.
+pub fn remember(key: &str, value: &str) {
+    let Some(conn) = ledger().get_untracked().conn else {
+        return;
+    };
+    let saved =
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [key, value]);
+    if let Err(error) = saved {
+        log::error!("the setting {key} was not saved: {error}");
+    }
+}
+
+/// The value kept for `key`.
+pub fn recall(key: &str) -> Option<String> {
+    ledger().with_untracked(|l| l.conn.as_ref().and_then(|c| setting(c, key)))
+}
+
 fn initialized(conn: &Connection) -> bool {
     setting(conn, "initialized").as_deref() == Some("1")
 }
@@ -161,13 +183,7 @@ pub fn delete_goal(id: &str) -> Result<(), String> {
 
 /// Shows the account `id` from now on, also after a restart.
 pub fn select_account(id: &str) {
-    if let Some(conn) = ledger().get_untracked().conn {
-        let saved = conn
-            .execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('account', ?)", [id]);
-        if let Err(error) = saved {
-            log::error!("the account picked was not saved: {error}");
-        }
-    }
+    remember("account", id);
     ledger().update(|l| l.account = id.to_owned());
 }
 
@@ -330,4 +346,24 @@ pub struct Page(pub usize);
 
 pub fn page() -> Signal<Page> {
     global::<Page>()
+}
+
+/// Whether the sidebar shows names beside its icons. Remembered.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Sidebar(pub bool);
+
+impl Default for Sidebar {
+    fn default() -> Self {
+        Sidebar(recall("sidebar").as_deref() != Some("collapsed"))
+    }
+}
+
+pub fn sidebar_open() -> bool {
+    global::<Sidebar>().get().0
+}
+
+pub fn toggle_sidebar() {
+    let open = !untracked(sidebar_open);
+    remember("sidebar", if open { "expanded" } else { "collapsed" });
+    global::<Sidebar>().set(Sidebar(open));
 }

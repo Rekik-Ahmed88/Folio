@@ -3,15 +3,16 @@
 
 use nsh_base::{ButtonElement, button, theme};
 use nsh_core::{
-    element::{AnyElement, ImageAsset},
+    element::{AnyElement, ElementRef, ImageAsset, LayoutCurve, LayoutTransition},
     prelude::*,
 };
 
 use crate::{
     accounts, activity, budgets, finance, goals, insights, overview, settings,
-    store::{self, Editor, Month, Page, Sheet},
+    store::{self, Editor, Month, Page, Sheet, sidebar_open},
     sync_dialog, toasts, transaction_dialog,
-    ui::{self, Variant, btn, icon, icon_btn, muted},
+    tour::{self, Targets},
+    ui::{self, Variant, btn, hint, icon, icon_btn, muted, wide},
 };
 
 const NAV: [(&str, ImageAsset); 4] = [
@@ -21,21 +22,18 @@ const NAV: [(&str, ImageAsset); 4] = [
     ("Insights", ui::CHART),
 ];
 
-/// Room for the sidebar (Tailwind's `md`).
-fn wide() -> bool {
-    window().width >= px(768.0)
-}
-
 pub fn shell() -> impl IntoElement {
+    let targets = Targets::new();
+    let aside = element_ref();
     view()
         .flex_1()
         .flex_row()
-        .child(when(wide, sidebar))
+        .child(when(wide, move || sidebar(targets, aside)))
         .child(
             view()
                 .flex_1()
                 .min_w_0()
-                .child(header())
+                .child(header(targets, aside))
                 .child(
                     // While searching, a tap on a button works at once
                     // instead of only hiding the keyboard.
@@ -47,7 +45,7 @@ pub fn shell() -> impl IntoElement {
                             .child(view().w_full().max_w(px(960.0)).child(dynamic(page))),
                     ),
                 )
-                .child(when(move || !wide(), dock)),
+                .child(when(move || !wide(), move || dock(targets))),
         )
         .child(transaction_dialog::transaction_dialog())
         .child(settings::settings_dialog())
@@ -56,6 +54,7 @@ pub fn shell() -> impl IntoElement {
         .child(sync_dialog::sync_dialog())
         .child(accounts::accounts_dialog())
         .child(goals::goal_dialog())
+        .child(tour::tour(targets))
         .child(toasts::toasts())
 }
 
@@ -68,7 +67,7 @@ fn page() -> AnyElement {
     }
 }
 
-fn logo() -> impl IntoElement {
+fn logo(named: impl Fn() -> bool + 'static) -> View {
     view()
         .flex_row()
         .items_center()
@@ -82,34 +81,38 @@ fn logo() -> impl IntoElement {
                 .bg(move || theme().primary)
                 .child(icon(ui::WALLET, 16.0, || theme().primary_foreground)),
         )
-        .child(text("Folio").font_family(ui::SERIF.family).text_xl())
+        .child(when(named, || text("Folio").font_family(ui::SERIF.family).text_xl()))
 }
 
-fn sidebar() -> impl IntoElement {
+/// Folded, it shows only icons, whose names the pointer brings up.
+fn sidebar(targets: Targets, aside: ElementRef) -> impl IntoElement {
     view()
-        .w(px(224.0))
+        .element_ref(&aside)
+        .test_id("sidebar")
+        .w(|| px(if sidebar_open() { 224.0 } else { 64.0 }))
+        .overflow_hidden()
         .px_4()
         .py_6()
         .border_r_1()
         .border_color(move || theme().border.opacity(0.8))
-        .child(view().px_2().mb_8().child(logo()))
+        .child(logo(sidebar_open).px(|| px(if sidebar_open() { 8.0 } else { 0.0 })).mb_8())
         .child(view().flex_1().gap_1().child(
             NAV.iter().enumerate().map(|(i, &(label, mark))| {
                 let on = move || store::page().get().0 == i;
                 let color = move || if on() { theme().foreground } else { muted() };
-                button()
-                    .h(px(44.0))
-                    .flex_row()
-                    .items_center()
+                rail_button(44.0)
+                    .element_ref(&targets.sidebar[i])
+                    .accessibility_label(label)
+                    .tooltip(hint(move || label.into(), Placement::Right, || !sidebar_open()))
                     .gap_3()
-                    .px_3()
-                    .rounded(px(12.0))
                     .selected(on)
                     .hover(|s| s.bg(move || theme().accent.opacity(0.6)))
                     .selected_style(|s| s.bg(move || theme().accent))
                     .on_press(move || store::page().set(Page(i)))
                     .child(icon(mark, 16.0, color))
-                    .child(text(label).text_sm().font_weight(FontWeight::MEDIUM).text_color(color))
+                    .child(when(sidebar_open, move || {
+                        text(label).text_sm().font_weight(FontWeight::MEDIUM).text_color(color)
+                    }))
             }).collect::<Vec<_>>(),
         ))
         .child(
@@ -120,7 +123,17 @@ fn sidebar() -> impl IntoElement {
                 .border_color(move || theme().border.opacity(0.8))
                 .child(account_button()),
         )
-        .child(settings_button().mt_3())
+        .child(settings_button().element_ref(&targets.sidebar_settings).mt_3())
+}
+
+/// A row of the sidebar: its icon stays in the middle when it is folded.
+fn rail_button(height: f32) -> ButtonElement {
+    button()
+        .h(px(height))
+        .flex_row()
+        .items_center()
+        .px(|| px(if sidebar_open() { 12.0 } else { 8.0 }))
+        .rounded(px(12.0))
 }
 
 /// The account shown, which opens the accounts.
@@ -131,40 +144,36 @@ fn account_button() -> impl IntoElement {
             account.map_or("Main".to_owned(), |a| a.name.clone())
         })
     };
-    button()
+    rail_button(40.0)
         .test_id("account")
-        .h(px(40.0))
-        .flex_row()
-        .items_center()
+        .accessibility_label(move || Some(name().into()))
+        .tooltip(hint(name, Placement::Right, || !sidebar_open()))
         .gap_2()
-        .px_3()
-        .rounded(px(12.0))
         .hover(|s| s.bg(move || theme().accent.opacity(0.6)))
         .on_press(|| store::sheet().set(Sheet::Accounts))
         .child(icon(ui::WALLET, 16.0, || theme().foreground))
-        .child(text(name).test_id("account-name").text_sm().truncate().flex_1().min_w_0())
-        .child(icon(ui::CHEVRON_DOWN, 12.0, muted))
+        .child(when(sidebar_open, move || {
+            text(name).test_id("account-name").text_sm().truncate().flex_1().min_w_0()
+        }))
+        .child(when(sidebar_open, || icon(ui::CHEVRON_DOWN, 12.0, muted)))
 }
 
 fn settings_button() -> ButtonElement {
-    button()
-        .h(px(40.0))
-        .flex_row()
-        .items_center()
+    rail_button(40.0)
+        .accessibility_label("Settings")
+        .tooltip(hint(|| "Settings".into(), Placement::Right, || !sidebar_open()))
         .gap_2()
-        .px_3()
-        .rounded(px(12.0))
         .hover(|s| s.bg(move || theme().accent.opacity(0.6)))
         .on_press(open_settings)
         .child(icon(ui::SETTINGS, 16.0, muted))
-        .child(text("Settings").text_sm().text_color(muted))
+        .child(when(sidebar_open, || text("Settings").text_sm().text_color(muted)))
 }
 
 fn open_settings() {
     store::sheet().set(Sheet::Settings);
 }
 
-fn dock() -> impl IntoElement {
+fn dock(targets: Targets) -> impl IntoElement {
     view()
         .flex_row()
         .px_2()
@@ -177,6 +186,7 @@ fn dock() -> impl IntoElement {
                 let on = move || store::page().get().0 == i;
                 let color = move || if on() { theme().foreground } else { muted() };
                 button()
+                    .element_ref(&targets.dock[i])
                     .flex_1()
                     .h(px(48.0))
                     .items_center()
@@ -190,9 +200,10 @@ fn dock() -> impl IntoElement {
         )
 }
 
-fn header() -> impl IntoElement {
-    let add = || {
+fn header(targets: Targets, aside: ElementRef) -> impl IntoElement {
+    let add = move || {
         btn(Variant::Primary)
+            .element_ref(&targets.add)
             .h(px(36.0))
             .px_3()
             .rounded(px(8.0))
@@ -215,21 +226,47 @@ fn header() -> impl IntoElement {
                 .flex_row()
                 .items_center()
                 .justify_between()
-                .child(when(wide, month_switcher).otherwise(logo))
+                .child(when(wide, move || header_start(aside)).otherwise(|| logo(|| true)))
                 .child(
                     view()
                         .flex_row()
                         .items_center()
                         .gap_1()
                         .child(add())
-                        .child(when(move || !wide(), || {
-                            icon_btn(ui::SETTINGS, "Settings").on_press(open_settings)
+                        .child(when(move || !wide(), move || {
+                            icon_btn(ui::SETTINGS, "Settings")
+                                .element_ref(&targets.gear)
+                                .on_press(open_settings)
                         })),
                 ),
         )
         .child(when(move || !wide(), || {
             view().mt_2().items_center().child(month_switcher())
         }))
+}
+
+/// The sidebar's switch, which Android goes without, and the month.
+fn header_start(aside: ElementRef) -> impl IntoElement {
+    view()
+        .flex_row()
+        .items_center()
+        .gap_3()
+        .child(when(|| !cfg!(target_os = "android"), move || {
+            when(sidebar_open, move || sidebar_switch(ui::PANEL_CLOSE, "Collapse sidebar", aside))
+                .otherwise(move || sidebar_switch(ui::PANEL_OPEN, "Expand sidebar", aside))
+        }))
+        .child(month_switcher())
+}
+
+fn sidebar_switch(mark: ImageAsset, label: &'static str, aside: ElementRef) -> impl IntoElement {
+    icon_btn(mark, label)
+        .tooltip(hint(move || label.into(), Placement::Bottom, || true))
+        .on_press(move || {
+            if !untracked(reduce_motion) {
+                aside.animate_layout(LayoutTransition::new(LayoutCurve::EaseInEaseOut, 300.0));
+            }
+            store::toggle_sidebar();
+        })
 }
 
 fn month_switcher() -> impl IntoElement {
