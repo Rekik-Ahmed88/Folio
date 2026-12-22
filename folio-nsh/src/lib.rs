@@ -10,6 +10,7 @@ mod budgets;
 mod chart;
 pub mod csv;
 mod date_field;
+mod dock;
 mod export;
 pub mod finance;
 mod goals;

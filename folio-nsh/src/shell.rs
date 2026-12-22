@@ -8,14 +8,14 @@ use nsh_core::{
 };
 
 use crate::{
-    accounts, activity, budgets, finance, goals, insights, overview, settings,
+    accounts, activity, budgets, dock, finance, goals, insights, overview, settings,
     store::{self, Editor, Month, Page, Sheet, sidebar_open},
     sync_dialog, toasts, transaction_dialog,
     tour::{self, Targets},
     ui::{self, Variant, btn, hint, icon, icon_btn, muted, wide},
 };
 
-const NAV: [(&str, ImageAsset); 4] = [
+pub const NAV: [(&str, ImageAsset); 4] = [
     ("Overview", ui::GRID),
     ("Activity", ui::LIST),
     ("Budgets", ui::PIGGY),
@@ -40,12 +40,13 @@ pub fn shell() -> impl IntoElement {
                     scroll().keyboard_taps(KeyboardTaps::Handled).flex_1().child(
                         view()
                             .items_center()
-                            .py_6()
+                            .pt_6()
+                            .pb(|| dock::covered() + px(24.0))
                             .px(move || px(if wide() { 32.0 } else { 16.0 }))
                             .child(view().w_full().max_w(px(960.0)).child(dynamic(page))),
                     ),
                 )
-                .child(when(move || !wide(), move || dock(targets))),
+                .child(when(move || !wide(), move || dock::dock(targets))),
         )
         .child(transaction_dialog::transaction_dialog())
         .child(settings::settings_dialog())
@@ -171,33 +172,6 @@ fn settings_button() -> ButtonElement {
 
 fn open_settings() {
     store::sheet().set(Sheet::Settings);
-}
-
-fn dock(targets: Targets) -> impl IntoElement {
-    view()
-        .flex_row()
-        .px_2()
-        .pt_1()
-        .pb_safe_area_plus(px(8.0))
-        .border_t_1()
-        .border_color(move || theme().border.opacity(0.8))
-        .child(
-            NAV.iter().enumerate().map(|(i, &(label, mark))| {
-                let on = move || store::page().get().0 == i;
-                let color = move || if on() { theme().foreground } else { muted() };
-                button()
-                    .element_ref(&targets.dock[i])
-                    .flex_1()
-                    .h(px(48.0))
-                    .items_center()
-                    .justify_center()
-                    .gap(px(2.0))
-                    .selected(on)
-                    .on_press(move || store::page().set(Page(i)))
-                    .child(icon(mark, 16.0, color))
-                    .child(text(label).text_xs().font_weight(FontWeight::MEDIUM).text_color(color))
-            }).collect::<Vec<_>>(),
-        )
 }
 
 fn header(targets: Targets, aside: ElementRef) -> impl IntoElement {

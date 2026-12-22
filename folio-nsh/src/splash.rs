@@ -19,19 +19,37 @@ const EASE: Easing = Easing::Bezier(0.25, 0.1, 0.25, 1.0);
 const EASE_ENTER: Easing = Easing::Bezier(0.22, 1.0, 0.36, 1.0);
 const EASE_EXIT: Easing = Easing::Bezier(0.4, 0.0, 1.0, 1.0);
 
+/// How long the page then takes to fade in.
+const REVEAL: Duration = Duration::from_millis(300);
+
 /// `page` behind the splash, fading in once it is gone.
+///
+/// The page is drawn from the start and a cover over it fades out: a page that
+/// faded in itself would first be drawn, which takes a while on a first start,
+/// just when it should show, and would stay hidden without its animation.
 pub fn behind_splash(page: impl IntoElement) -> impl IntoElement {
-    let done = signal(false);
-    let shown = animated_value(0.0);
+    let covered = signal(true);
+    let cover = animated_value(1.0);
     set_timeout(SHOW + EXIT, move || {
-        done.set(true);
-        fade(shown, 1.0, 300.0, EASE);
+        fade(cover, 0.0, REVEAL.as_millis() as f32, EASE);
         tour::start_once();
     });
-    view()
-        .flex_1()
-        .child(view().flex_1().bind_opacity(&shown).child(page))
-        .child(when(move || !done.get(), splash))
+    set_timeout(SHOW + EXIT + REVEAL, move || covered.set(false));
+    view().flex_1().child(page).child(when(
+        move || covered.get(),
+        move || {
+            view()
+                .test_id("splash")
+                .accessibility_elements_hidden(true)
+                .absolute()
+                .inset_0()
+                .items_center()
+                .justify_center()
+                .bg(move || theme().background)
+                .bind_opacity(&cover)
+                .child(splash())
+        },
+    ))
 }
 
 /// Moves `value`, at once when the user asks for less motion.
@@ -44,11 +62,11 @@ fn fade(value: AnimatedValue, to: f32, ms: f32, easing: Easing) {
 }
 
 fn splash() -> impl IntoElement {
-    let all = animated_value(0.0);
-    let content = motion();
-    fade(all, 1.0, 300.0, EASE);
+    let content = motion().entering(
+        MotionSpec::new(KeyframeTiming::new(300.0).easing(EASE))
+            .values(MotionChannel::Opacity, [0.0, 1.0]),
+    );
     set_timeout(SHOW, move || {
-        fade(all, 0.0, EXIT.as_millis() as f32, EASE);
         content.play(
             MotionSpec::new(KeyframeTiming::new(400.0).easing(EASE_EXIT))
                 .values(MotionChannel::Opacity, [1.0, 0.0])
@@ -61,29 +79,18 @@ fn splash() -> impl IntoElement {
             .values(MotionChannel::TranslateY, [8.0, 0.0]),
     );
     view()
-        .test_id("splash")
-        .accessibility_elements_hidden(true)
-        .absolute()
-        .inset_0()
         .items_center()
-        .justify_center()
-        .bg(move || theme().background)
-        .bind_opacity(&all)
+        .gap_4()
+        .bind_motion(&content)
+        .child(mark())
         .child(
-            view()
-                .items_center()
-                .gap_4()
-                .bind_motion(&content)
-                .child(mark())
-                .child(
-                    text("Folio")
-                        .font_family(SERIF.family)
-                        .text_sm()
-                        .text_color(muted)
-                        .bind_motion(&word),
-                )
-                .child(track()),
+            text("Folio")
+                .font_family(SERIF.family)
+                .text_sm()
+                .text_color(muted)
+                .bind_motion(&word),
         )
+        .child(track())
 }
 
 /// The app's icon, a sheet with a folded corner, over a slow glow.

@@ -16,7 +16,7 @@ use nsh_core::{
     prelude::*,
 };
 use nsh_engine::{EngineConfig, Root};
-use nsh_testing::Headless;
+use nsh_testing::{DragOptions, Headless};
 
 const GONE: Duration = Duration::from_secs(5);
 
@@ -857,4 +857,47 @@ fn a_restart_remembers_the_tour_the_sidebar_and_the_theme() {
     app.press("role:button[Settings]").unwrap();
     app.wait_for("role:button[Dark mode]").unwrap();
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+// ── The floating dock ───────────────────────────────────────────────────────
+
+/// Swipes along the dock by `by` pt.
+fn swipe(app: &mut Headless, by: f32) {
+    app.drag("id:dock", Point::new(px(by), px(0.0)), DragOptions::default()).unwrap();
+}
+
+#[test]
+fn a_swipe_along_the_dock_changes_the_page() {
+    let mut app = start(390.0, 844.0);
+    // A page's part is 88.5 pt wide.
+    swipe(&mut app, 180.0);
+    app.wait_for("Monthly envelope").unwrap();
+    assert!(app.screen().selected("role:button[Budgets]").unwrap());
+    // A flick goes to the page beside it.
+    swipe(&mut app, -30.0);
+    app.wait_for("label:Search transactions").unwrap();
+    swipe(&mut app, 30.0);
+    app.wait_for("Monthly envelope").unwrap();
+    // Past the end there is nothing more.
+    swipe(&mut app, 170.0);
+    app.wait_for_gone("Monthly envelope", GONE).unwrap();
+    assert!(app.screen().selected("role:button[Insights]").unwrap());
+    swipe(&mut app, 50.0);
+    assert!(app.screen().selected("role:button[Insights]").unwrap());
+    // Taps still work.
+    app.press("role:button[Overview]").unwrap();
+    app.wait_for("Cash flow").unwrap();
+    swipe(&mut app, -100.0);
+    assert!(app.screen().selected("role:button[Overview]").unwrap());
+}
+
+#[test]
+fn the_end_of_a_page_scrolls_clear_of_the_dock() {
+    let mut app = start(390.0, 844.0);
+    app.set_environment("a gesture bar", |e| e.safe_area.bottom = px(24.0)).unwrap();
+    let [x, y, w, h] = place(&app, "id:dock");
+    assert_eq!([x, y + h, w], [12.0, 844.0 - 24.0 - 12.0, 366.0]);
+    app.scroll("Cash flow", px(5000.0)).unwrap();
+    let [_, top, _, height] = place(&app, "Vacation");
+    assert!(top + height < y, "{top} + {height} is under {y}");
 }

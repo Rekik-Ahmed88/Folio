@@ -43,6 +43,12 @@ An AppImage needs a glibc at least as new as that of the machine that built it.
 Build releases on Ubuntu 24.04, not on a rolling distribution. GTK 4.14 or later
 must be installed where it runs.
 
+## The floating dock
+
+Narrow windows navigate with a bar that floats over the page (`src/dock.rs`),
+where the Tauri app has a fixed one. A swipe along it moves the pill, and the
+page it is let go on opens; a flick goes to the page beside it.
+
 ## Accounts
 
 Every page shows the transactions of the account picked, and those that have no

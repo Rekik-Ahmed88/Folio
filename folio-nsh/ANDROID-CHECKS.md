@@ -21,6 +21,19 @@ Install with `adb install -r ".nsh/out/Folio Preview.apk"` after
 - [ ] On its side, or on a tablet, the sidebar shows without the button that
       folds it.
 
+## Floating dock
+
+- [ ] The bar floats clear of the gesture bar (and of the three buttons), and
+      the page scrolls under it and fades out behind it.
+- [ ] A swipe along it, also one that starts on a button, moves the pill with
+      the finger without lag, ticks at each page and opens the one let go on.
+- [ ] A short flick goes to the page beside it. A tap still works, and a swipe
+      never also counts as a tap.
+- [ ] A swipe near the window's edge does not trigger the system's Back.
+- [ ] The last entry of every page scrolls clear of the bar, and messages show
+      above it.
+- [ ] With the keyboard open in Activity's search, the bar covers nothing.
+
 ## Settings
 
 - [ ] The dialog shows eight entries and fits the screen; the ones that ask a

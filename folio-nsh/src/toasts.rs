@@ -8,7 +8,7 @@ use nsh_base::{
 };
 use nsh_core::{prelude::*, time::now};
 
-use crate::ui::token;
+use crate::{dock, ui::token};
 
 /// The messages not shown yet, each with its id, and those swiped away.
 #[derive(Clone, Default)]
@@ -113,7 +113,7 @@ fn stack(state: ToastStackState) -> impl IntoElement {
         .left_0()
         .right_0()
         .items_center()
-        .bottom(move || safe_area().bottom + px(if window().width >= px(768.0) { 16.0 } else { 72.0 }))
+        .bottom(|| dock::covered().max(safe_area().bottom) + px(16.0))
         .pointer_events(PointerEvents::BoxNone)
         .child(stack)
 }
