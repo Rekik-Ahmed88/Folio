@@ -450,6 +450,8 @@ mod tests {
         adopt(&old, &new).unwrap();
         assert_eq!(entries(&new), 0);
         assert!(entries(&old) > 0);
+        // Windows deletes no open file.
+        drop(conn);
         std::fs::remove_dir_all(&root).unwrap();
     }
 
