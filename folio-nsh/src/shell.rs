@@ -51,6 +51,8 @@ pub fn shell() -> impl IntoElement {
         )
         .child(transaction_dialog::transaction_dialog())
         .child(settings::settings_dialog())
+        .child(settings::restore_dialog())
+        .child(settings::clear_dialog())
         .child(sync_dialog::sync_dialog())
         .child(toasts::toasts())
 }

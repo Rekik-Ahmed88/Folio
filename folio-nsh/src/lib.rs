@@ -8,6 +8,7 @@ mod activity;
 mod budgets;
 mod chart;
 pub mod csv;
+mod export;
 pub mod finance;
 mod insights;
 mod overview;

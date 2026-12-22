@@ -43,9 +43,15 @@ An AppImage needs a glibc at least as new as that of the machine that built it.
 Build releases on Ubuntu 24.04, not on a rolling distribution. GTK 4.14 or later
 must be installed where it runs.
 
+## Export and import
+
+Settings writes and reads the current app's own JSON format, so a ledger moves
+between the two apps as a file. On Android an export goes to Downloads, because
+nsh has no save dialog there (`src/export.rs`).
+
+`ANDROID-CHECKS.md` lists what still has to be tried on a phone.
+
 ## Not in the prototype
 
-Several accounts (every transaction shows, whatever
-its account), editing goals, scanning with a desktop's webcam, the first-run
-tour, the splash screen. Settings has the theme and Sync; exporting, importing,
-restoring the demo and clearing the data are missing.
+Several accounts (every transaction shows, whatever its account), editing goals,
+scanning with a desktop's webcam, the first-run tour, the splash screen.

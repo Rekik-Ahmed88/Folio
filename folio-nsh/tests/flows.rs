@@ -441,3 +441,104 @@ fn a_tap_on_a_chart_shows_the_month_until_the_next_one() {
         app.wait_for_gone("In $0", GONE).unwrap();
     }
 }
+
+// ── Settings ────────────────────────────────────────────────────────────────
+
+fn settings(width: f32) -> Headless {
+    let mut app = start(width, 844.0);
+    app.press("role:button[Settings]").unwrap();
+    app.wait_for("role:dialog[Settings]").unwrap();
+    app
+}
+
+/// A path of this run and test that has no file yet.
+fn scratch(name: &str) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!("folio-{}-{name}.json", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    path
+}
+
+#[test]
+fn an_export_brings_a_cleared_ledger_back() {
+    let path = scratch("round-trip");
+    let mut app = settings(1100.0);
+    app.on_pick_save_path(Some(path.clone())).unwrap();
+    app.press("role:button[Export data]").unwrap();
+    app.wait_for("Data exported").unwrap();
+    let file = std::fs::read(&path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    let saved: Snapshot = serde_json::from_slice(&file).unwrap();
+    assert_eq!((saved.transactions.len(), saved.goals.len()), (59, 2));
+
+    app.press("role:button[Clear all data]").unwrap();
+    app.wait_for("role:dialog[Clear this ledger?]").unwrap();
+    app.press("role:button[Keep data]").unwrap();
+    app.wait_for("role:dialog[Settings]").unwrap();
+    assert_eq!(shown(&app, "balance"), "$33,269.94");
+    app.press("role:button[Clear all data]").unwrap();
+    app.press("role:button[Clear]").unwrap();
+    app.wait_for("Ledger cleared").unwrap();
+    app.wait_for("role:dialog[Settings]").unwrap();
+    assert_eq!(shown(&app, "balance"), "$0.00");
+    app.wait_for_gone("Emergency fund", GONE).unwrap();
+
+    app.on_pick(move |_| {
+        vec![PickedFile::new("folio.json", "application/json", file.clone().into())]
+    });
+    app.press("role:button[Import data]").unwrap();
+    app.wait_for("Data imported").unwrap();
+    assert_eq!(shown(&app, "balance"), "$33,269.94");
+    app.wait_for("Emergency fund").unwrap();
+}
+
+#[test]
+fn a_file_that_is_no_ledger_changes_nothing() {
+    let mut app = settings(390.0);
+    app.on_pick(|_| {
+        vec![PickedFile::new("x.json", "application/json", br#"{"transactions":[]}"#.to_vec().into())]
+    });
+    app.press("role:button[Import data]").unwrap();
+    app.wait_for("Import failed").unwrap();
+    assert_eq!(shown(&app, "balance"), "$33,269.94");
+}
+
+#[test]
+fn a_cancelled_export_says_nothing() {
+    let mut app = settings(1100.0);
+    app.on_pick_save_path(None).unwrap();
+    app.press("role:button[Export data]").unwrap();
+    app.wait_for_gone("Data exported", GONE).unwrap();
+    app.wait_for_gone("Export failed", GONE).unwrap();
+}
+
+#[test]
+fn an_export_that_cannot_be_written_says_so() {
+    let mut app = settings(1100.0);
+    app.on_pick_save_path(Some(scratch("no-folder").join("it.json"))).unwrap();
+    app.press("role:button[Export data]").unwrap();
+    app.wait_for("Export failed").unwrap();
+}
+
+#[test]
+fn restoring_the_demo_keeps_the_budgets() {
+    let mut app = start(1100.0, 800.0);
+    app.press("role:button[Budgets]").unwrap();
+    app.press("role:button[Edit Travel budget]").unwrap();
+    app.clear("label:Travel budget").unwrap();
+    app.type_text("label:Travel budget", "999").unwrap();
+    app.press("role:button[Save]").unwrap();
+    app.wait_for("Travel budget saved").unwrap();
+    app.press("role:button[Activity]").unwrap();
+    pick(&mut app, "Netflix", "Delete");
+    app.press("role:button[Delete]").unwrap();
+    app.wait_for("Transaction deleted").unwrap();
+    app.press("role:button[Settings]").unwrap();
+    app.press("role:button[Restore demo]").unwrap();
+    app.wait_for("role:dialog[Restore demo ledger?]").unwrap();
+    app.press("role:button[Restore]").unwrap();
+    app.wait_for("Demo ledger restored").unwrap();
+    app.wait_for("−$15.99").unwrap();
+    app.press("role:button[Close]").unwrap();
+    app.press("role:button[Budgets]").unwrap();
+    assert_eq!(shown(&app, "budget-travel"), "$999 remaining");
+}

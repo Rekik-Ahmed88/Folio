@@ -134,6 +134,54 @@ pub fn set_budget(category: &str, amount: f64) -> Result<(), String> {
     })
 }
 
+/// The ledger as the file an export writes, which the web app reads too.
+pub fn export_json() -> Result<String, String> {
+    ledger().with_untracked(|l| serde_json::to_string_pretty(&*l.data)).map_err(|e| e.to_string())
+}
+
+/// Makes an exported ledger, this app's or the web app's, the ledger. When it
+/// cannot be read or saved, the ledger stays as it was.
+pub fn import_json(text: &str) -> Result<(), String> {
+    let mut data: Snapshot =
+        serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
+    if let Some(conn) = ledger().get_untracked().conn {
+        db::save_snapshot(&conn, &data).map_err(|e| e.to_string())?;
+        data = db::load_snapshot(&conn).map_err(|e| e.to_string())?;
+    }
+    finance::sort(&mut data.transactions);
+    ledger().update(|l| l.data = Rc::new(data));
+    Ok(())
+}
+
+/// Replaces the transactions, and the balance they start from, with the
+/// demo's. The web app replaces the budgets and goals too, although its dialog
+/// says that they are kept.
+pub fn restore_demo() -> Result<(), String> {
+    let data = ledger().get_untracked().data;
+    let demo = finance::seed(finance::today());
+    let mut accounts = data.accounts.clone();
+    accounts.extend(demo.accounts.into_iter().filter(|a| data.accounts.iter().all(|b| b.id != a.id)));
+    replace(Snapshot {
+        accounts,
+        transactions: demo.transactions,
+        budgets: data.budgets.clone(),
+        goals: data.goals.clone(),
+        starting_balance: demo.starting_balance,
+    })
+}
+
+/// Leaves an empty ledger with the default budgets.
+pub fn clear() -> Result<(), String> {
+    let demo = finance::seed(finance::today());
+    replace(Snapshot {
+        transactions: Vec::new(),
+        goals: Vec::new(),
+        starting_balance: 0.0,
+        accounts: demo.accounts,
+        budgets: demo.budgets,
+    })
+}
+
 /// The ledger as another device gets it.
 pub fn snapshot_json() -> Result<String, String> {
     ledger().with_untracked(|l| serde_json::to_string(&*l.data)).map_err(|e| e.to_string())
@@ -199,6 +247,10 @@ pub enum Sheet {
     Closed,
     Settings,
     Sync,
+    /// Asks before the demo replaces the ledger.
+    Restore,
+    /// Asks before the ledger is emptied.
+    Clear,
 }
 
 pub fn sheet() -> Signal<Sheet> {

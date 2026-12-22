@@ -7,6 +7,8 @@ use nsh_core::{
     prelude::*,
 };
 
+use crate::toasts;
+
 pub const SERIF: FontAsset = asset!("fonts/Newsreader-Regular.ttf");
 
 /// A color of `theme.json` that is the app's own (`income`, `hairline`, ...).
@@ -44,6 +46,7 @@ icons! {
     CHEVRON_DOWN = "icons/chevron-down.svg",
     CHEVRON_LEFT = "icons/chevron-left.svg",
     CHEVRON_RIGHT = "icons/chevron-right.svg",
+    DOWNLOAD = "icons/download.svg",
     ELLIPSIS = "icons/ellipsis.svg",
     FILE_UP = "icons/file-up.svg",
     GRID = "icons/layout-grid.svg",
@@ -56,12 +59,14 @@ icons! {
     PIGGY = "icons/piggy-bank.svg",
     PLUS = "icons/plus.svg",
     REPEAT = "icons/repeat.svg",
+    ROTATE_CCW = "icons/rotate-ccw.svg",
     SCAN_LINE = "icons/scan-line.svg",
     SEARCH = "icons/search.svg",
     SETTINGS = "icons/settings.svg",
     SUN = "icons/sun.svg",
     TARGET = "icons/target.svg",
     TRASH = "icons/trash-2.svg",
+    UPLOAD = "icons/upload.svg",
     WALLET = "icons/wallet.svg",
     WIFI = "icons/wifi.svg",
     X = "icons/x.svg",
@@ -318,7 +323,8 @@ pub fn modal(
                     .keyboard_taps(KeyboardTaps::Handled)
                     .flex_1()
                     .child(centered),
-            ),
+            )
+            .child(toasts::in_dialog()),
     )
 }
 
@@ -337,8 +343,17 @@ pub fn modal_header(title: impl Into<SharedString>, description: impl Into<Share
 
 /// Cancel and `action`: stacked on phones, at the right on wide windows.
 pub fn modal_actions(on_cancel: impl Fn() + 'static, action: impl IntoElement) -> View {
+    modal_choice("Cancel", on_cancel, action)
+}
+
+/// [`modal_actions`] with its own word for Cancel.
+pub fn modal_choice(
+    cancel: &'static str,
+    on_cancel: impl Fn() + 'static,
+    action: impl IntoElement,
+) -> View {
     view()
         .app_class(tw("flex-col-reverse gap-2 sm:flex-row sm:justify-end"))
-        .child(btn(Variant::Outline).on_press(on_cancel).child(text("Cancel")))
+        .child(btn(Variant::Outline).on_press(on_cancel).child(text(cancel)))
         .child(action)
 }
