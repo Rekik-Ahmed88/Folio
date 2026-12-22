@@ -1,0 +1,43 @@
+{
+  "cssVars": {
+    "theme": {
+      "radius": "0.75rem",
+      "radius-xs": "0.25rem",
+      "radius-sm": "0.5rem",
+      "radius-md": "0.75rem",
+      "radius-lg": "1rem",
+      "radius-xl": "1.5rem",
+      "radius-2xl": "1.75rem",
+      "font-sans": "'Public Sans', sans-serif",
+      "font-mono": "Menlo, Consolas, monospace"
+    },
+    "light": {
+      "background": "#faf9f7", "foreground": "#1c1c1a",
+      "card": "#ffffff", "card-foreground": "#1c1c1a",
+      "popover": "#ffffff", "popover-foreground": "#1c1c1a",
+      "primary": "#1c1c1a", "primary-foreground": "#faf9f7",
+      "secondary": "#f0eeea", "secondary-foreground": "#1c1c1a",
+      "muted": "#f0eeea", "muted-foreground": "#6b6a64",
+      "accent": "#e8e6e0", "accent-foreground": "#1c1c1a",
+      "destructive": "#c17b6a",
+      "border": "rgb(28 28 26 / 0.1)", "input": "rgb(28 28 26 / 0.12)", "ring": "#1c1c1a",
+      "income": "#4a7a5e", "expense": "#c17b6a",
+      "chart": "#1c1c1a", "chart-muted": "#9c9a92",
+      "hero-wash": "rgb(28 28 26 / 0.03)", "hairline": "rgb(28 28 26 / 0.08)"
+    },
+    "dark": {
+      "background": "#0b0b0a", "foreground": "#f3f1eb",
+      "card": "#141413", "card-foreground": "#f3f1eb",
+      "popover": "#1b1b19", "popover-foreground": "#f3f1eb",
+      "primary": "#ece8df", "primary-foreground": "#141413",
+      "secondary": "#1c1c19", "secondary-foreground": "#f3f1eb",
+      "muted": "#1c1c19", "muted-foreground": "#9c9a92",
+      "accent": "#232320", "accent-foreground": "#f3f1eb",
+      "destructive": "#c17b6a",
+      "border": "rgb(243 241 235 / 0.1)", "input": "rgb(243 241 235 / 0.12)", "ring": "#ece8df",
+      "income": "#7d9b84", "expense": "#c17b6a",
+      "chart": "#ece8df", "chart-muted": "#6f6d66",
+      "hero-wash": "rgb(236 232 223 / 0.045)", "hairline": "rgb(243 241 235 / 0.08)"
+    }
+  }
+}

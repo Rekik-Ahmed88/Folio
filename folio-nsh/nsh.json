@@ -1,0 +1,12 @@
+{
+  "name": "Folio Preview",
+  "id": "com.folio.nshpreview",
+  "version": "0.1.0",
+  "build": 1,
+  "icon": "icon.png",
+  "rust": ".",
+  "root": "App",
+  "theme": "theme.json",
+  "appearance": "dark",
+  "android": { "permissions": ["CAMERA"] }
+}

@@ -1,0 +1,341 @@
+//! The app's look: tokens, icons and the styled parts the pages share
+//! (the web app's `src/components/ui`).
+
+use nsh_base::{ButtonElement, button, dialog, input, theme};
+use nsh_core::{
+    element::{AdaptiveColor, FontAsset, Image, ImageAsset},
+    prelude::*,
+};
+
+pub const SERIF: FontAsset = asset!("fonts/Newsreader-Regular.ttf");
+
+/// A color of `theme.json` that is the app's own (`income`, `hairline`, ...).
+pub fn token(name: &str) -> AdaptiveColor {
+    theme().color(name).unwrap_or(theme().foreground)
+}
+
+/// Tailwind classes, for what follows the window's width (`sm:`, `lg:`).
+pub fn tw(classes: &'static str) -> Option<SharedString> {
+    Some(classes.into())
+}
+
+/// `color` as it is in the appearance shown, for the parts of a native field
+/// that take one color.
+pub fn shown(color: AdaptiveColor) -> Hsla {
+    if dark() { color.dark } else { color.light }
+}
+
+pub fn muted() -> AdaptiveColor {
+    theme().muted_foreground
+}
+
+macro_rules! icons {
+    ($($name:ident = $file:literal),* $(,)?) => {
+        $(pub const $name: ImageAsset = asset!($file);)*
+    };
+}
+
+icons! {
+    ARROW_LEFT_RIGHT = "icons/arrow-left-right.svg",
+    ARROW_UP_RIGHT = "icons/arrow-up-right.svg",
+    CALENDAR = "icons/calendar.svg",
+    CHART = "icons/chart-column.svg",
+    CHECK = "icons/check.svg",
+    CHEVRON_DOWN = "icons/chevron-down.svg",
+    CHEVRON_LEFT = "icons/chevron-left.svg",
+    CHEVRON_RIGHT = "icons/chevron-right.svg",
+    ELLIPSIS = "icons/ellipsis.svg",
+    FILE_UP = "icons/file-up.svg",
+    GRID = "icons/layout-grid.svg",
+    KEY_ROUND = "icons/key-round.svg",
+    KEYBOARD = "icons/keyboard.svg",
+    LIST = "icons/list.svg",
+    LOADER = "icons/loader-circle.svg",
+    MOON = "icons/moon.svg",
+    PENCIL = "icons/pencil.svg",
+    PIGGY = "icons/piggy-bank.svg",
+    PLUS = "icons/plus.svg",
+    REPEAT = "icons/repeat.svg",
+    SCAN_LINE = "icons/scan-line.svg",
+    SEARCH = "icons/search.svg",
+    SETTINGS = "icons/settings.svg",
+    SUN = "icons/sun.svg",
+    TARGET = "icons/target.svg",
+    TRASH = "icons/trash-2.svg",
+    WALLET = "icons/wallet.svg",
+    WIFI = "icons/wifi.svg",
+    X = "icons/x.svg",
+}
+
+pub fn category_icon(id: &str) -> ImageAsset {
+    match id {
+        "salary" => asset!("icons/briefcase.svg"),
+        "freelance" => asset!("icons/laptop.svg"),
+        "investments" => asset!("icons/trending-up.svg"),
+        "other-income" => asset!("icons/banknote.svg"),
+        "housing" => asset!("icons/house.svg"),
+        "groceries" => asset!("icons/shopping-basket.svg"),
+        "dining" => asset!("icons/utensils.svg"),
+        "transport" => asset!("icons/car.svg"),
+        "utilities" => asset!("icons/zap.svg"),
+        "health" => asset!("icons/heart-pulse.svg"),
+        "entertainment" => asset!("icons/ticket.svg"),
+        "shopping" => asset!("icons/shopping-bag.svg"),
+        "subscriptions" => asset!("icons/repeat.svg"),
+        "travel" => asset!("icons/plane.svg"),
+        _ => asset!("icons/circle-dashed.svg"),
+    }
+}
+
+pub fn icon(src: ImageAsset, size: f32, color: impl Fn() -> AdaptiveColor + 'static) -> Image {
+    image(src).size(px(size)).tint_color(color)
+}
+
+/// The spinning circle of something that takes a while.
+pub fn spinner(color: impl Fn() -> AdaptiveColor + 'static) -> Image {
+    icon(LOADER, 16.0, color).animation(KeyframeAnimation::new(Keyframes::Spin))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Variant {
+    Primary,
+    Secondary,
+    Outline,
+    Ghost,
+}
+
+/// The web app's `Button`: 44 pt tall, sinking slightly when pressed.
+pub fn btn(variant: Variant) -> ButtonElement {
+    let base = button()
+        .h(px(44.0))
+        .px_4()
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .gap_2()
+        .rounded(px(12.0))
+        .text_sm()
+        .font_weight(FontWeight::MEDIUM)
+        .transition()
+        .duration(150.0)
+        .active(|s| s.scale(0.96))
+        .focus_visible(|s| s.ring(px(2.0)).ring_color(move || theme().ring.opacity(0.7)));
+    match variant {
+        Variant::Primary => base
+            .bg(move || theme().primary)
+            .text_color(move || theme().primary_foreground)
+            .hover(|s| s.bg(move || theme().primary.opacity(0.9))),
+        Variant::Secondary => base
+            .bg(move || theme().secondary)
+            .text_color(move || theme().secondary_foreground)
+            .ring(px(1.0))
+            .ring_color(|| token("hairline"))
+            .hover(|s| s.bg(move || theme().accent)),
+        Variant::Outline => base
+            .text_color(move || theme().foreground)
+            .ring(px(1.0))
+            .ring_color(|| token("hairline"))
+            .hover(|s| s.bg(move || theme().accent)),
+        Variant::Ghost => base
+            .text_color(move || theme().foreground)
+            .hover(|s| s.bg(move || theme().accent)),
+    }
+}
+
+/// A square ghost button of one icon.
+pub fn icon_btn(src: ImageAsset, label: &'static str) -> ButtonElement {
+    btn(Variant::Ghost)
+        .size(px(36.0))
+        .px_0()
+        .rounded(px(8.0))
+        .accessibility_label(label)
+        .child(icon(src, 16.0, || theme().foreground))
+}
+
+pub fn card() -> View {
+    view()
+        .rounded(px(24.0))
+        .bg(move || theme().card)
+        .ring(px(1.0))
+        .ring_color(|| token("hairline"))
+}
+
+pub fn card_header(title: &'static str, subtitle: &'static str) -> View {
+    view()
+        .gap_1()
+        .child(text(title).text_sm().font_weight(FontWeight::MEDIUM))
+        .child(text(subtitle).text_sm().text_color(muted))
+}
+
+/// A thin bar filled to `percent()` of its width.
+pub fn bar(percent: impl Fn() -> f64 + 'static, opacity: f32) -> View {
+    view()
+        .h(px(6.0))
+        .rounded_full()
+        .overflow_hidden()
+        .bg(move || theme().accent)
+        .child(
+            view()
+                .h_full()
+                .rounded_full()
+                .bg(move || theme().primary.opacity(opacity))
+                .w(move || relative((percent() / 100.0) as f32)),
+        )
+}
+
+/// Brings a page section in: a fade and a 10 pt lift, `delay` ms after the
+/// page opens (the web app's `folio-enter`).
+pub fn enter(delay: f32, content: impl IntoElement) -> View {
+    let shown = animated_value(0.0);
+    shown.timing_with(
+        1.0,
+        Timing { delay_ms: delay, ..Timing::new(450.0, Easing::Bezier(0.22, 1.0, 0.36, 1.0)) },
+    );
+    view()
+        .bind_opacity(&shown)
+        .bind_translate_y(&shown.interpolate(&[0.0, 1.0], &[10.0, 0.0]))
+        .child(content)
+}
+
+// ── Forms ───────────────────────────────────────────────────────────────────
+
+pub fn field(label: &'static str, control: impl IntoElement) -> View {
+    view()
+        .gap_2()
+        .child(text(label).text_sm().font_weight(FontWeight::MEDIUM))
+        .child(control)
+}
+
+/// The web app's `Input`.
+pub fn text_field() -> Input {
+    input()
+        .h(px(44.0))
+        .w_full()
+        .px_3()
+        .rounded(px(12.0))
+        .bg(move || theme().secondary)
+        .text_sm()
+        .text_color(move || theme().foreground)
+        .placeholder_color(|| shown(muted().opacity(0.8)))
+        .caret_color(|| shown(theme().foreground))
+        .ring(px(1.0))
+        .ring_color(|| token("hairline"))
+        .focus(|s| s.ring(px(2.0)).ring_color(move || theme().ring.opacity(0.7)))
+}
+
+/// The track of a row of [`segment`]s.
+pub fn segments() -> View {
+    view().flex_row().gap_1().p_1().rounded(px(16.0)).bg(move || theme().secondary)
+}
+
+/// One choice of a few, raised while `on()`.
+pub fn segment(
+    label: &'static str,
+    on: impl Fn() -> bool + Copy + 'static,
+    on_press: impl Fn() + 'static,
+) -> ButtonElement {
+    button()
+        .items_center()
+        .justify_center()
+        .rounded(px(12.0))
+        .selected(on)
+        .on_press(on_press)
+        .transition_colors()
+        .duration(150.0)
+        .selected_style(|s| {
+            s.bg(move || theme().card).ring(px(1.0)).ring_color(|| token("hairline"))
+        })
+        .child(
+            text(label)
+                .text_sm()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || if on() { theme().foreground } else { muted() }),
+        )
+}
+
+// ── Popups and dialogs ──────────────────────────────────────────────────────
+
+/// The look of a list or menu that opens over the page.
+pub const POPUP: &str = "rounded-md bg-popover p-1 text-popover-foreground ring-1 ring-hairline \
+    shadow-lg transition duration-150";
+/// That look as it comes and goes.
+pub const POPUP_AWAY: &str = "opacity-0 scale-95";
+
+/// A card over the dimmed page, `width` pt wide at most. A press beside it,
+/// Escape and Android's Back call `on_close`.
+pub fn modal(
+    label: &'static str,
+    width: f32,
+    on_close: impl Fn() + Copy + 'static,
+    content: View,
+) -> impl IntoElement {
+    let appear = motion().entering(
+        MotionSpec::new(KeyframeTiming::new(200.0).easing(Easing::Bezier(0.22, 1.0, 0.36, 1.0)))
+            .values(MotionChannel::Opacity, [0.0, 1.0])
+            .values(MotionChannel::TranslateY, [10.0, 0.0])
+            .values(MotionChannel::Scale, [0.97, 1.0]),
+    );
+    let card = content
+        .bind_motion(&appear)
+        .rounded(px(24.0))
+        .bg(move || theme().popover)
+        .text_color(move || theme().popover_foreground)
+        .p_5()
+        .ring(px(1.0))
+        .ring_color(|| token("hairline"))
+        .shadow_2xl()
+        .child(
+            icon_btn(X, "Close").absolute().top(px(12.0)).right(px(12.0)).on_press(on_close),
+        );
+    let centered = view()
+        .flex_grow(1.0)
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .p_safe_area()
+        .child(view().w_full().max_w(px(width + 32.0)).p_4().child(card));
+    dialog().label(label).animation(ModalAnimation::Fade).on_cancel(on_close).child(
+        view()
+            .flex_1()
+            // The card gets the room above the keyboard and scrolls in it.
+            .pb_keyboard()
+            // A press on the dimmed page closes the dialog.
+            .child(
+                view()
+                    .absolute()
+                    .inset_0()
+                    .bg(move || theme().background.opacity(0.7))
+                    .on_press(on_close),
+            )
+            .child(
+                scroll()
+                    .test_id("modal-scroll")
+                    // A tap on a button works with the keyboard up, instead
+                    // of only hiding it.
+                    .keyboard_taps(KeyboardTaps::Handled)
+                    .flex_1()
+                    .child(centered),
+            ),
+    )
+}
+
+pub fn modal_header(title: impl Into<SharedString>, description: impl Into<SharedString>) -> View {
+    view()
+        .gap_1()
+        .pr_8()
+        .child(
+            text(title.into())
+                .font_family(SERIF.family)
+                .font_weight(FontWeight::MEDIUM)
+                .text_xl(),
+        )
+        .child(text(description.into()).text_sm().text_color(muted))
+}
+
+/// Cancel and `action`: stacked on phones, at the right on wide windows.
+pub fn modal_actions(on_cancel: impl Fn() + 'static, action: impl IntoElement) -> View {
+    view()
+        .app_class(tw("flex-col-reverse gap-2 sm:flex-row sm:justify-end"))
+        .child(btn(Variant::Outline).on_press(on_cancel).child(text("Cancel")))
+        .child(action)
+}
