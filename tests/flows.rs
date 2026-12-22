@@ -957,7 +957,9 @@ fn a_restart_remembers_the_tour_the_sidebar_and_the_theme() {
     assert_eq!(place(&app, "id:sidebar")[2], 64.0);
     app.press("role:button[Settings]").unwrap();
     app.wait_for("role:button[Dark mode]").unwrap();
-    std::fs::remove_dir_all(dir).unwrap();
+    drop(app);
+    // Windows keeps the folder while anything in it is still open.
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 // ── The floating dock ───────────────────────────────────────────────────────

@@ -107,6 +107,9 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # nsh first builds the app for this system, to ask it what it needs.
+      - name: Install GTK
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev clang
       - name: Install the Android tools
         run: |
           ndk=26.3.11579264
