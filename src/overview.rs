@@ -1,0 +1,347 @@
+//! The Overview page.
+
+use nsh_base::{
+    plot::{Curve, Scale, area, line},
+    theme,
+};
+use nsh_core::{
+    element::{RowAccessor, Rows},
+    prelude::*,
+};
+
+use crate::{
+    chart::{Months, Spread, Tone},
+    finance::{self, Cents, Entry, MonthPoint, MonthStats},
+    goals, store,
+    ui::{self, Variant, btn, card, card_header, enter, icon, muted, token, tw},
+};
+
+pub fn overview() -> impl IntoElement {
+    let stats = computed(|| {
+        let month = store::month().get().0;
+        store::ledger()
+            .with(|l| finance::month_stats(&l.shown(), &l.data.budgets, &month, finance::today()))
+    });
+    view()
+        .gap_6()
+        .child(enter(0.0, hero(stats)))
+        .child(enter(
+            60.0,
+            view()
+                .test_id("cash-flow-row")
+                .app_class(tw("grid gap-4 lg:grid-cols-5"))
+                .child(cash_flow().app_class(tw("lg:col-span-3")))
+                .child(where_it_went(stats).app_class(tw("lg:col-span-2"))),
+        ))
+        .child(enter(120.0, recent()))
+        .child(enter(180.0, goals::goals()))
+}
+
+fn hero(stats: Memo<MonthStats>) -> impl IntoElement {
+    let balance = computed(|| {
+        store::ledger().with(|l| finance::balance(&l.shown(), l.data.starting_balance))
+    });
+    let pace = move || {
+        stats.with(|s| {
+            if s.income == 0.0 && s.expense == 0.0 {
+                "Add a first entry to see this month take shape.".to_owned()
+            } else if s.net >= 0.0 {
+                format!("You are keeping {:.0}% of income this month.", s.savings_rate)
+            } else {
+                "Spending is ahead of income this month.".to_owned()
+            }
+        })
+    };
+    card()
+        .rounded(px(28.0))
+        .overflow_hidden()
+        .app_class(tw("px-5 py-6 sm:px-8 sm:py-8"))
+        .child(view().app_class(tw(
+            "absolute -top-24 -left-16 size-72 rounded-full bg-hero-wash blur-2xl",
+        )))
+        .child(text("Balance").text_sm().text_color(muted))
+        .child(
+            text(move || finance::money(balance.get(), Cents::Always))
+                .test_id("balance")
+                .font_family(ui::SERIF.family)
+                .tabular_nums()
+                // The serif's digits are taller than a line height of 1, and the
+                // text view clips; the margin gives back the extra height.
+                .mt_1()
+                .app_class(tw("text-4xl sm:text-5xl tracking-tight leading-tight")),
+        )
+        .child(
+            text(move || {
+                let net = stats.with(|s| s.net);
+                format!("{} this month", finance::money_signed(net, Cents::Auto))
+            })
+            .test_id("net")
+            .font_family(ui::SERIF.family)
+            .tabular_nums()
+            .mt_3()
+            .text_color(move || token(if stats.with(|s| s.net >= 0.0) { "income" } else { "expense" }))
+            .app_class(tw("text-xl sm:text-2xl")),
+        )
+        .child(text(pace).text_sm().text_color(muted).mt_2())
+        .child(
+            view()
+                .mt_6()
+                .pt_5()
+                .border_t_1()
+                .border_color(move || theme().border)
+                .flex_row()
+                .gap_3()
+                .child(metric("Income", move || stats.with(|s| s.income), || token("income")))
+                .child(metric("Spent", move || stats.with(|s| s.expense), || token("expense")))
+                .child(metric(
+                    "Budget left",
+                    move || stats.with(|s| s.budget_remaining),
+                    move || {
+                        if stats.with(|s| s.budget_remaining >= 0.0) {
+                            theme().foreground
+                        } else {
+                            token("expense")
+                        }
+                    },
+                )),
+        )
+}
+
+fn metric(
+    label: &'static str,
+    value: impl Fn() -> f64 + 'static,
+    color: impl Fn() -> nsh_core::element::AdaptiveColor + 'static,
+) -> impl IntoElement {
+    view()
+        .flex_1()
+        .min_w_0()
+        .child(text(label).text_xs().text_color(muted))
+        .child(
+            text(move || finance::money(value(), Cents::Never))
+                .font_family(ui::SERIF.family)
+                .tabular_nums()
+                .truncate()
+                .mt_1()
+                .text_color(color)
+                .app_class(tw("text-lg tracking-tight sm:text-xl")),
+        )
+}
+
+// ── Cash flow ───────────────────────────────────────────────────────────────
+
+fn cash_flow() -> View {
+    let chart = Months::new();
+    let series = chart.series;
+    // The curves, drawn through many points as nsh's own overshoots.
+    let curves = computed(move || {
+        series.with(|s| {
+            let curve = |f: fn(&MonthPoint) -> f64| {
+                finance::monotone(&s.iter().map(f).collect::<Vec<_>>(), 16)
+            };
+            let (income, expense) = (curve(|p| p.income), curve(|p| p.expense));
+            let y = |points: &[(f64, f64)]| points.iter().map(|p| p.1).collect::<Vec<_>>();
+            Rows::from_columns(
+                income.len(),
+                [
+                    ("x".into(), income.iter().map(|p| p.0).collect()),
+                    ("income".into(), y(&income)),
+                    ("expense".into(), y(&expense)),
+                ],
+            )
+        })
+    });
+    let edge = |key: &'static str| {
+        line()
+            .data(move || Some(curves.get()))
+            .x(RowAccessor::key("x"))
+            .y(RowAccessor::key(key))
+            .curve(Curve::Linear)
+    };
+    let wash = |key: &'static str| {
+        area()
+            .data(move || Some(curves.get()))
+            .x(RowAccessor::key("x"))
+            .y1(RowAccessor::key(key))
+            .curve(Curve::Linear)
+            .hover_dot_class("hidden")
+    };
+    let plot = chart
+        .plot(Tone::Colored)
+        .x_scale(Scale::Linear { domain: Some([0.0, 5.0]), reverse: false })
+        .accessibility_label("Income and spending over the last six months")
+        .cross_line_class("w-px bg-border")
+        .dot_class("size-2 rounded-full bg-foreground")
+        .child(chart.grid())
+        .child(
+            wash("expense")
+                .background_class("bg-linear-to-b from-chart/18 to-chart/0"),
+        )
+        .child(
+            edge("expense")
+                .stroke_color(|| token("chart-muted"))
+                .stroke_width(px(1.5)),
+        )
+        .child(
+            wash("income")
+                .background_class("bg-linear-to-b from-income/28 to-income/0"),
+        )
+        .child(
+            edge("income")
+                .stroke_color(|| token("income"))
+                .stroke_width(px(1.75)),
+        )
+        .child(chart.amounts())
+        .child(chart.names().tick_values((0..6).map(f64::from).collect::<Vec<_>>()));
+    card()
+        .min_w_0()
+        .p_5()
+        .gap_4()
+        .child(card_header("Cash flow", "Last six months"))
+        .child(chart.frame(plot, Spread::Points, Tone::Colored))
+}
+
+// ── Spending by category ────────────────────────────────────────────────────
+
+fn where_it_went(stats: Memo<MonthStats>) -> View {
+    let rows = move || stats.with(|s| s.by_category.iter().take(7).copied().collect::<Vec<_>>());
+    let max = move || stats.with(|s| s.by_category.first().map_or(0.0, |c| c.2));
+    card()
+        .min_w_0()
+        .p_5()
+        .gap_4()
+        .child(card_header("Where it went", "Spending this month"))
+        .child(
+            when(
+                move || stats.with(|s| s.by_category.is_empty()),
+                || {
+                    text("No expenses recorded this month.")
+                        .text_sm()
+                        .text_center()
+                        .text_color(muted)
+                        .py_8()
+                },
+            )
+            .otherwise(move || {
+                view().gap_3().child(each(
+                    rows,
+                    |(id, _, _)| *id,
+                    move |row, _| {
+                        let (id, label, _) = row.get_untracked();
+                        let amount = move || row.get().2;
+                        view()
+                            .gap(px(6.0))
+                            .child(
+                                view()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(icon(ui::category_icon(id), 14.0, muted))
+                                    .child(text(label).text_sm().truncate().flex_1())
+                                    .child(
+                                        text(move || finance::money(amount(), Cents::Auto))
+                                            .text_sm()
+                                            .tabular_nums(),
+                                    ),
+                            )
+                            .child(ui::bar(
+                                move || finance::percent(amount(), max()).max(3.0),
+                                || theme().primary.opacity(0.8),
+                            ))
+                    },
+                ))
+            }),
+        )
+}
+
+// ── Recent activity ─────────────────────────────────────────────────────────
+
+fn recent() -> impl IntoElement {
+    let entries = computed(|| {
+        let month = store::month().get().0;
+        store::ledger().with(|l| {
+            l.shown()
+                .iter()
+                .filter(|t| t.date.starts_with(&month))
+                .take(6)
+                .map(Entry::new)
+                .collect::<Vec<_>>()
+        })
+    });
+    card()
+        .pb_2()
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .px_5()
+                .pt_5()
+                .pb_4()
+                .child(card_header("Recent activity", "This month"))
+                .child(
+                    btn(Variant::Ghost)
+                        .h(px(36.0))
+                        .px_3()
+                        .on_press(|| store::page().set(store::Page(1)))
+                        .child(text("See all"))
+                        .child(icon(ui::ARROW_UP_RIGHT, 16.0, || theme().foreground)),
+                ),
+        )
+        .child(
+            when(move || entries.with(Vec::is_empty), empty_month).otherwise(move || {
+                view().child(each(entries, Entry::key, entry_row))
+            }),
+        )
+}
+
+fn empty_month() -> impl IntoElement {
+    view()
+        .items_center()
+        .gap_3()
+        .px_5()
+        .py_10()
+        .child(text("Nothing posted this month yet.").text_sm().text_color(muted))
+        .child(
+            btn(Variant::Primary)
+                .h(px(36.0))
+                .on_press(|| store::editor().set(store::Editor::Create))
+                .child(text("Add transaction")),
+        )
+}
+
+fn entry_row(entry: ReadSignal<Entry>, index: ReadSignal<usize>) -> impl IntoElement {
+    let entry = entry.get_untracked();
+    let (label, title) = (finance::category_label(&entry.category), entry.title());
+    let Entry { category, amount, .. } = entry;
+    view()
+        .flex_row()
+        .items_center()
+        .gap_3()
+        .px_5()
+        .py_3()
+        .border_color(move || theme().border)
+        .border_t(move || px(if index.get() == 0 { 0.0 } else { 1.0 }))
+        .child(
+            view()
+                .size(px(36.0))
+                .items_center()
+                .justify_center()
+                .rounded(px(12.0))
+                .bg(move || theme().secondary)
+                .child(icon(ui::category_icon(&category), 16.0, muted)),
+        )
+        .child(
+            view()
+                .flex_1()
+                .min_w_0()
+                .child(text(title).text_sm().font_weight(FontWeight::MEDIUM).truncate())
+                .child(text(label).text_xs().text_color(muted)),
+        )
+        .child(
+            text(finance::money_signed(amount, Cents::Auto))
+                .text_sm()
+                .font_weight(FontWeight::MEDIUM)
+                .tabular_nums()
+                .text_color(move || if amount > 0.0 { token("income") } else { theme().foreground }),
+        )
+}

@@ -1,0 +1,202 @@
+# The jobs that CI and Release share: the tests, and a package for each system.
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: Optimize, sign, and take the version from the tag
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  NSH_VERSION: "0.10.1"
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      options: ${{ steps.version.outputs.options }}
+    steps:
+      - id: version
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [ "$RELEASE" = true ]; then
+            version=${GITHUB_REF_NAME#v}
+            IFS=. read -r major minor patch <<< "$version"
+            # Android only updates to a higher number.
+            build=$((major * 1000000 + minor * 1000 + patch))
+            echo "name=$version" >> "$GITHUB_OUTPUT"
+            echo "options=--release --app-version $version --build $build" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            echo "options=" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install GTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev clang
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked
+
+  linux:
+    needs: version
+    # The AppImage runs on systems with this glibc (2.39) or a newer one.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install GTK and appimagetool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev clang
+          tool=$RUNNER_TEMP/appimagetool
+          curl -fsSL -o "$tool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $tool" | sha256sum -c
+          chmod +x "$tool"
+          echo "NSH_APPIMAGETOOL=$tool" >> "$GITHUB_ENV"
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+        with:
+          version: ${{ env.NSH_VERSION }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Package
+        env:
+          OPTIONS: ${{ needs.version.outputs.options }}
+          VERSION: ${{ needs.version.outputs.name }}
+        run: |
+          ./package.sh linux $OPTIONS
+          mkdir dist
+          cp .nsh/out/*.AppImage "dist/Folio-$VERSION-linux-x86_64.AppImage"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-linux
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Android tools
+        run: |
+          ndk=26.3.11579264
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-35" "build-tools;35.0.1" "ndk;$ndk" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+        with:
+          version: ${{ env.NSH_VERSION }}
+          components: android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Read the signing key
+        if: inputs.release
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          # An APK signed with a passing debug key could never be updated.
+          if [ -z "$KEYSTORE" ] || [ -z "$ALIAS" ]; then
+            echo "::error::Add the repository secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS first."
+            exit 1
+          fi
+          base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/release.jks"
+          echo "SIGNING=--keystore $RUNNER_TEMP/release.jks --key-alias $ALIAS" >> "$GITHUB_ENV"
+      - name: Package
+        env:
+          OPTIONS: ${{ needs.version.outputs.options }}
+          VERSION: ${{ needs.version.outputs.name }}
+          NSH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$NSH_KEYSTORE_PASSWORD" ] || unset NSH_KEYSTORE_PASSWORD
+          ./package.sh android $OPTIONS ${SIGNING:-}
+          mkdir dist
+          cp .nsh/out/*.apk "dist/Folio-$VERSION-android-arm64.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-android
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+        with:
+          version: ${{ env.NSH_VERSION }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install Inno Setup, for the installer
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+      - name: Package
+        env:
+          OPTIONS: ${{ needs.version.outputs.options }}
+          VERSION: ${{ needs.version.outputs.name }}
+        run: |
+          ./package.sh windows $OPTIONS
+          mkdir dist
+          cp .nsh/out/*-setup.exe "dist/Folio-$VERSION-windows-x86_64-setup.exe"
+          cp .nsh/out/*.zip "dist/Folio-$VERSION-windows-x86_64.zip"
+      # Nobody has tried Folio on a Windows PC yet, so look at it here.
+      - name: Start it and take a picture
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem .nsh\out\*\*.exe | Select-Object -First 1
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          $graphics = [System.Drawing.Graphics]::FromImage($picture)
+          $graphics.CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $picture.Save("$PWD\windows.png")
+          if ($app.HasExited) { throw "Folio stopped with exit code $($app.ExitCode)" }
+          Stop-Process $app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshot-windows
+          path: windows.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-windows
+          path: dist/*
+          if-no-files-found: error

@@ -1,9 +1,7 @@
-# Node
-node_modules
-dist
+target/
+.nsh/
+.tools/
 
-# Tauri / Rust build output
-src-tauri/target
-
-# Android build caches not covered by the generated gitignores
-.kotlin
+# Never commit a signing key
+*.jks
+*.keystore
