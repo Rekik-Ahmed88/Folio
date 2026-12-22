@@ -542,3 +542,104 @@ fn restoring_the_demo_keeps_the_budgets() {
     app.press("role:button[Budgets]").unwrap();
     assert_eq!(shown(&app, "budget-travel"), "$999 remaining");
 }
+
+// ── Accounts ────────────────────────────────────────────────────────────────
+
+fn add_account(app: &mut Headless, name: &str) {
+    app.wait_for("role:dialog[Accounts]").unwrap();
+    app.type_text("label:Name", name).unwrap();
+    app.press("role:button[Create]").unwrap();
+    app.wait_for("Account created").unwrap();
+}
+
+#[test]
+fn an_account_shows_only_its_own_transactions() {
+    let mut app = start(1100.0, 800.0);
+    assert_eq!(shown(&app, "account-name"), "Main");
+    app.press("id:account").unwrap();
+    app.press("role:button[Create]").unwrap();
+    app.wait_for("Enter an account name").unwrap();
+    app.press("label:Type").unwrap();
+    app.press("Cash").unwrap();
+    add_account(&mut app, "Wallet");
+    app.press("role:button[Wallet (cash)]").unwrap();
+    app.press("role:button[Close]").unwrap();
+    app.wait_for_gone("role:dialog[Accounts]", GONE).unwrap();
+    assert_eq!(shown(&app, "account-name"), "Wallet");
+    app.wait_for("Nothing posted this month yet.").unwrap();
+
+    // A new entry goes to the account shown.
+    app.press("role:button[Add transaction] >> nth=0").unwrap();
+    app.type_text("label:Amount", "12").unwrap();
+    app.type_text("label:Note", "Kiosk").unwrap();
+    app.press("role:button[Add]").unwrap();
+    app.wait_for("Kiosk").unwrap();
+    app.press("role:button[Budgets]").unwrap();
+    assert_eq!(shown(&app, "envelope"), "$12 of $4,310");
+    app.press("role:button[Activity]").unwrap();
+    app.wait_for("Kiosk").unwrap();
+    app.wait_for_gone("Netflix", GONE).unwrap();
+    app.press("id:account").unwrap();
+    app.press("role:button[Main (checking)]").unwrap();
+    app.press("role:button[Close]").unwrap();
+    app.wait_for("Netflix").unwrap();
+    app.wait_for_gone("Kiosk", GONE).unwrap();
+
+    // Without its account the entry shows in the one that is left.
+    app.press("id:account").unwrap();
+    app.press("role:button[Delete Wallet]").unwrap();
+    app.wait_for("Delete Wallet?").unwrap();
+    app.press("role:button[Cancel]").unwrap();
+    app.press("role:button[Delete Wallet]").unwrap();
+    app.press("role:button[Delete]").unwrap();
+    app.wait_for("Account deleted").unwrap();
+    app.wait_for_gone("role:button[Delete Main]", GONE).unwrap();
+    app.press("role:button[Close]").unwrap();
+    app.wait_for("Kiosk").unwrap();
+    app.wait_for("Netflix").unwrap();
+}
+
+#[test]
+fn an_account_is_renamed_and_deleted_on_a_phone() {
+    let mut app = settings(390.0);
+    app.press("role:button[Switch account]").unwrap();
+    add_account(&mut app, "Saving");
+    app.press("role:button[Edit Saving]").unwrap();
+    app.wait_for("Edit \"Saving\"").unwrap();
+    app.clear("label:Name").unwrap();
+    app.type_text("label:Name", "Rainy day").unwrap();
+    app.press("role:button[Save]").unwrap();
+    app.wait_for("Account updated").unwrap();
+    app.press("role:button[Rainy day (checking)]").unwrap();
+    app.press("role:button[Edit Rainy day]").unwrap();
+    // An empty account goes at once, and Main is shown again.
+    app.press("role:button[Delete this account]").unwrap();
+    app.wait_for("Account deleted").unwrap();
+    app.wait_for("Add a new account to track.").unwrap();
+    app.wait_for_gone("Rainy day (checking)", GONE).unwrap();
+    app.press("role:button[Close]").unwrap();
+    app.wait_for("Netflix").unwrap();
+}
+
+#[test]
+fn an_imported_ledger_with_other_accounts_shows() {
+    let file = r#"{"startingBalance":0,"budgets":[],"goals":[],
+        "accounts":[{"id":"bank","name":"Bank","type":"checking"},{"id":"cash","name":"Wallet","type":"cash"}],
+        "transactions":[
+        {"id":"1","type":"income","category":"salary","amount":50,"date":"2026-12-01","note":"Pay","accountId":"bank"},
+        {"id":"2","type":"expense","category":"dining","amount":5,"date":"2026-12-02","note":"Bun","accountId":"cash"}]}"#;
+    let mut app = settings(1100.0);
+    app.on_pick(|_| {
+        vec![PickedFile::new("x.json", "application/json", file.as_bytes().to_vec().into())]
+    });
+    app.press("role:button[Import data]").unwrap();
+    app.wait_for("Data imported").unwrap();
+    assert_eq!(shown(&app, "account-name"), "Bank");
+    assert_eq!(shown(&app, "balance"), "$50.00");
+    // The demo comes back in its own account, which is then shown.
+    app.press("role:button[Restore demo]").unwrap();
+    app.press("role:button[Restore]").unwrap();
+    app.wait_for("Demo ledger restored").unwrap();
+    assert_eq!(shown(&app, "account-name"), "Main");
+    assert_eq!(shown(&app, "balance"), "$33,269.94");
+}

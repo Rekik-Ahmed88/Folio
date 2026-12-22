@@ -28,7 +28,7 @@ pub fn insights() -> impl IntoElement {
         let month = store::month().get().0;
         let stats = |month: &str| {
             store::ledger().with(|l| {
-                finance::month_stats(&l.data.transactions, &l.data.budgets, month, finance::today())
+                finance::month_stats(&l.shown(), &l.data.budgets, month, finance::today())
             })
         };
         Pair { now: stats(&month), before: stats(&finance::shift_month(&month, -1)) }

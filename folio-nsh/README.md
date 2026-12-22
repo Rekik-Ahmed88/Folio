@@ -43,6 +43,13 @@ An AppImage needs a glibc at least as new as that of the machine that built it.
 Build releases on Ubuntu 24.04, not on a rolling distribution. GTK 4.14 or later
 must be installed where it runs.
 
+## Accounts
+
+Every page shows the transactions of the account picked, and those that have no
+account. Entries of an account that is gone show in every account too; the Tauri
+app hides them. The starting balance and the budgets are the ledger's, not an
+account's, as in the Tauri app.
+
 ## Export and import
 
 Settings writes and reads the current app's own JSON format, so a ledger moves
@@ -53,5 +60,5 @@ nsh has no save dialog there (`src/export.rs`).
 
 ## Not in the prototype
 
-Several accounts (every transaction shows, whatever its account), editing goals,
-scanning with a desktop's webcam, the first-run tour, the splash screen.
+Editing goals, scanning with a desktop's webcam, the first-run tour, the splash
+screen.

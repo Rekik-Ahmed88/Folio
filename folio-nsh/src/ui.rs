@@ -1,7 +1,7 @@
 //! The app's look: tokens, icons and the styled parts the pages share
 //! (the web app's `src/components/ui`).
 
-use nsh_base::{ButtonElement, button, dialog, input, theme};
+use nsh_base::{ButtonElement, SelectItem, button, dialog, input, select, theme};
 use nsh_core::{
     element::{AdaptiveColor, FontAsset, Image, ImageAsset},
     prelude::*,
@@ -259,6 +259,64 @@ pub fn segment(
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(move || if on() { theme().foreground } else { muted() }),
         )
+}
+
+/// What opens a list or a calendar: the look of an input, `title` and an icon.
+pub fn trigger(title: impl Fn() -> String + 'static, mark: ImageAsset) -> View {
+    view()
+        .h(px(44.0))
+        .w_full()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .px_3()
+        .rounded(px(12.0))
+        .bg(move || theme().secondary)
+        .ring(px(1.0))
+        .ring_color(|| token("hairline"))
+        .focus_visible(|s| s.ring(px(2.0)).ring_color(move || theme().ring.opacity(0.7)))
+        .child(text(title).text_sm().truncate().flex_1())
+        .child(icon(mark, 16.0, muted))
+}
+
+/// A field that picks one of `options` (id and title).
+pub fn dropdown(
+    label: &'static str,
+    value: Signal<SharedString>,
+    options: impl Fn() -> Vec<(SharedString, SharedString)> + 'static,
+) -> impl IntoElement {
+    let options = computed(options);
+    let title = move || {
+        options.with(|all| {
+            all.iter()
+                .find(|(id, _)| *id == value.get())
+                .map(|(_, title)| title.to_string())
+                .unwrap_or_default()
+        })
+    };
+    select()
+        .items(move || {
+            options.with(|all| {
+                all.iter()
+                    .map(|(id, title)| SelectItem::new(id.clone(), title.clone()))
+                    .collect::<Vec<_>>()
+            })
+        })
+        .value(move || Some(value.get()))
+        .on_change(move |next: &Option<SharedString>| {
+            if let Some(next) = next {
+                value.set(next.clone());
+            }
+        })
+        .accessibility_label(label)
+        .offset(px(4.0))
+        .popup_class(POPUP)
+        .popup_starting_class(POPUP_AWAY)
+        .popup_ending_class(POPUP_AWAY)
+        .backdrop_class("bg-black/50")
+        .item_class("rounded-sm px-3 py-2.5 text-sm focus:bg-accent selected:font-medium")
+        .trigger(trigger(title, CHEVRON_DOWN))
 }
 
 // ── Popups and dialogs ──────────────────────────────────────────────────────

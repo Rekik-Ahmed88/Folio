@@ -4,6 +4,7 @@
 // The web app's own persistence code, compiled as it is.
 #[path = "../../src-tauri/src/db.rs"]
 pub mod db;
+mod accounts;
 mod activity;
 mod budgets;
 mod chart;

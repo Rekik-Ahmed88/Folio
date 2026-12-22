@@ -1,6 +1,6 @@
 //! Pure ledger logic, ported from `src/lib/finance/{categories,format,stats,seed}.ts`.
 
-use std::{collections::HashSet, sync::OnceLock};
+use std::{borrow::Cow, collections::HashSet, sync::OnceLock};
 
 use chrono::{Datelike, Local, NaiveDate};
 
@@ -361,6 +361,23 @@ pub fn sort(txs: &mut [Transaction]) {
     txs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.cmp(&a.id)));
 }
 
+// ── Accounts ────────────────────────────────────────────────────────────────
+
+/// The id of the demo's account, which every ledger starts with.
+pub const MAIN: &str = "acc-main";
+
+/// The transactions `account` shows: its own, and those of no account or of
+/// one that is gone, which every account shows so that none is lost to sight.
+pub fn in_account<'a>(data: &'a Snapshot, account: &str) -> Cow<'a, [Transaction]> {
+    let exists = |id: &str| data.accounts.iter().any(|a| a.id == id);
+    let shows =
+        |t: &Transaction| t.account_id.as_deref().is_none_or(|id| id == account || !exists(id));
+    if data.transactions.iter().all(shows) {
+        return Cow::Borrowed(&data.transactions);
+    }
+    Cow::Owned(data.transactions.iter().filter(|t| shows(t)).cloned().collect())
+}
+
 // ── Recurring entries ───────────────────────────────────────────────────────
 
 /// What the transactions marked "Recurring monthly" add to `month`: a copy of
@@ -474,7 +491,7 @@ pub fn seed(now: NaiveDate) -> Snapshot {
                 date: format!("{key}-{day:02}"),
                 note: note.replace("{}", month_name(&key)),
                 recurring: None,
-                account_id: Some("acc-main".into()),
+                account_id: Some(MAIN.into()),
             });
         }
     }
@@ -488,7 +505,7 @@ pub fn seed(now: NaiveDate) -> Snapshot {
     };
     Snapshot {
         accounts: vec![Account {
-            id: "acc-main".into(),
+            id: MAIN.into(),
             name: "Main".into(),
             account_type: "checking".into(),
         }],
@@ -645,5 +662,25 @@ mod tests {
         assert_eq!(series.len(), 6);
         assert_eq!(series[0].key, "2026-07");
         assert_eq!(series[0].income, 0.0);
+    }
+
+    #[test]
+    fn an_account_shows_its_own_entries_and_those_of_none() {
+        let mut ledger = seed("2026-12-22".parse().unwrap());
+        ledger.accounts.push(Account {
+            id: "cash".into(),
+            name: "Wallet".into(),
+            account_type: "cash".into(),
+        });
+        ledger.transactions.truncate(4);
+        for (tx, account) in ledger.transactions.iter_mut().zip([Some("cash"), None, Some("gone")]) {
+            tx.account_id = account.map(Into::into);
+        }
+        let ids: Vec<_> = ledger.transactions.iter().map(|t| t.id.clone()).collect();
+        let shown = |account| {
+            in_account(&ledger, account).iter().map(|t| t.id.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(shown("cash"), ids[..3]);
+        assert_eq!(shown(MAIN), ids[1..]);
     }
 }

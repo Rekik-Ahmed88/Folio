@@ -1,14 +1,14 @@
 //! The app shell (`src/components/layout/app-shell.tsx`): a sidebar on wide
 //! windows, a dock on narrow ones, the header and the page.
 
-use nsh_base::{button, theme};
+use nsh_base::{ButtonElement, button, theme};
 use nsh_core::{
     element::{AnyElement, ImageAsset},
     prelude::*,
 };
 
 use crate::{
-    activity, budgets, finance, insights, overview, settings,
+    accounts, activity, budgets, finance, insights, overview, settings,
     store::{self, Editor, Month, Page, Sheet},
     sync_dialog, toasts, transaction_dialog,
     ui::{self, Variant, btn, icon, icon_btn, muted},
@@ -54,6 +54,7 @@ pub fn shell() -> impl IntoElement {
         .child(settings::restore_dialog())
         .child(settings::clear_dialog())
         .child(sync_dialog::sync_dialog())
+        .child(accounts::accounts_dialog())
         .child(toasts::toasts())
 }
 
@@ -110,10 +111,41 @@ fn sidebar() -> impl IntoElement {
                     .child(text(label).text_sm().font_weight(FontWeight::MEDIUM).text_color(color))
             }).collect::<Vec<_>>(),
         ))
-        .child(settings_button())
+        .child(
+            view()
+                .mt_4()
+                .pt_4()
+                .border_t_1()
+                .border_color(move || theme().border.opacity(0.8))
+                .child(account_button()),
+        )
+        .child(settings_button().mt_3())
 }
 
-fn settings_button() -> impl IntoElement {
+/// The account shown, which opens the accounts.
+fn account_button() -> impl IntoElement {
+    let name = || {
+        store::ledger().with(|l| {
+            let account = l.data.accounts.iter().find(|a| a.id == l.account());
+            account.map_or("Main".to_owned(), |a| a.name.clone())
+        })
+    };
+    button()
+        .test_id("account")
+        .h(px(40.0))
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .px_3()
+        .rounded(px(12.0))
+        .hover(|s| s.bg(move || theme().accent.opacity(0.6)))
+        .on_press(|| store::sheet().set(Sheet::Accounts))
+        .child(icon(ui::WALLET, 16.0, || theme().foreground))
+        .child(text(name).test_id("account-name").text_sm().truncate().flex_1().min_w_0())
+        .child(icon(ui::CHEVRON_DOWN, 12.0, muted))
+}
+
+fn settings_button() -> ButtonElement {
     button()
         .h(px(40.0))
         .flex_row()

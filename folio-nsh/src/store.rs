@@ -1,12 +1,12 @@
 //! App state, and its persistence through the web app's own `db.rs`.
 
-use std::rc::Rc;
+use std::{borrow::Cow, rc::Rc};
 
 use nsh_core::prelude::*;
 use rusqlite::Connection;
 
 use crate::{
-    db::{self, Budget, Snapshot, Transaction},
+    db::{self, Account, Budget, Snapshot, Transaction},
     finance,
 };
 
@@ -14,7 +14,27 @@ use crate::{
 #[derive(Clone)]
 pub struct Ledger {
     pub data: Rc<Snapshot>,
+    /// The account picked last. It may be gone: see [`Ledger::account`].
+    account: String,
     conn: Option<Rc<Connection>>,
+}
+
+impl Ledger {
+    /// The id of the account shown: the one picked, or the first when that one
+    /// is gone (deleted, or not in an imported ledger).
+    pub fn account(&self) -> &str {
+        let accounts = &self.data.accounts;
+        accounts
+            .iter()
+            .find(|a| a.id == self.account)
+            .or(accounts.first())
+            .map_or(&self.account, |a| &a.id)
+    }
+
+    /// The transactions of the account shown.
+    pub fn shown(&self) -> Cow<'_, [Transaction]> {
+        finance::in_account(&self.data, self.account())
+    }
 }
 
 impl Default for Ledger {
@@ -33,6 +53,7 @@ impl Default for Ledger {
         Ledger {
             // Fresh install: the demo ledger, written with the first change.
             data: Rc::new(saved.unwrap_or_else(|| finance::seed(finance::today()))),
+            account: conn.as_ref().and_then(|c| setting(c, "account")).unwrap_or_default(),
             conn: conn.map(Rc::new),
         }
     }
@@ -62,30 +83,31 @@ fn open() -> Result<Option<Connection>, String> {
     Ok(Some(conn))
 }
 
+fn setting(conn: &Connection, key: &str) -> Option<String> {
+    conn.query_row("SELECT value FROM settings WHERE key = ?", [key], |r| r.get(0)).ok()
+}
+
 fn initialized(conn: &Connection) -> bool {
-    conn.query_row("SELECT value FROM settings WHERE key = 'initialized'", [], |r| {
-        r.get::<_, String>(0)
-    })
-    .is_ok_and(|v| v == "1")
+    setting(conn, "initialized").as_deref() == Some("1")
 }
 
 pub fn ledger() -> Signal<Ledger> {
     global::<Ledger>()
 }
 
-/// Changes the transactions and saves the ledger.
-fn change(edit: impl FnOnce(&mut Vec<Transaction>)) -> Result<(), String> {
-    let data = ledger().get_untracked().data;
-    let mut transactions = data.transactions.clone();
-    edit(&mut transactions);
-    finance::sort(&mut transactions);
-    replace(Snapshot {
-        transactions,
-        accounts: data.accounts.clone(),
-        budgets: data.budgets.clone(),
-        goals: data.goals.clone(),
-        starting_balance: data.starting_balance,
-    })
+/// Changes a copy of the ledger and saves it.
+fn change(edit: impl FnOnce(&mut Snapshot)) -> Result<(), String> {
+    let old = ledger().get_untracked().data;
+    let mut data = Snapshot {
+        accounts: old.accounts.clone(),
+        transactions: old.transactions.clone(),
+        budgets: old.budgets.clone(),
+        goals: old.goals.clone(),
+        starting_balance: old.starting_balance,
+    };
+    edit(&mut data);
+    finance::sort(&mut data.transactions);
+    replace(data)
 }
 
 /// Makes `data` the ledger and saves it. It is kept in memory even when
@@ -101,36 +123,56 @@ fn replace(data: Snapshot) -> Result<(), String> {
 }
 
 pub fn add_transactions(new: Vec<Transaction>) -> Result<(), String> {
-    change(|all| all.extend(new))
+    change(|data| data.transactions.extend(new))
 }
 
 /// Replaces the transaction that has `tx`'s id.
 pub fn update_transaction(tx: Transaction) -> Result<(), String> {
-    change(|all| {
-        if let Some(old) = all.iter_mut().find(|t| t.id == tx.id) {
+    change(|data| {
+        if let Some(old) = data.transactions.iter_mut().find(|t| t.id == tx.id) {
             *old = tx;
         }
     })
 }
 
 pub fn delete_transaction(id: &str) -> Result<(), String> {
-    change(|all| all.retain(|t| t.id != id))
+    change(|data| data.transactions.retain(|t| t.id != id))
 }
 
 /// Plans `amount` a month for `category`.
 pub fn set_budget(category: &str, amount: f64) -> Result<(), String> {
-    let data = ledger().get_untracked().data;
-    let mut budgets = data.budgets.clone();
-    match budgets.iter_mut().find(|b| b.category == category) {
+    change(|data| match data.budgets.iter_mut().find(|b| b.category == category) {
         Some(budget) => budget.amount = amount,
-        None => budgets.push(Budget { category: category.into(), amount }),
+        None => data.budgets.push(Budget { category: category.into(), amount }),
+    })
+}
+
+/// Shows the account `id` from now on, also after a restart.
+pub fn select_account(id: &str) {
+    if let Some(conn) = ledger().get_untracked().conn {
+        let saved = conn
+            .execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('account', ?)", [id]);
+        if let Err(error) = saved {
+            log::error!("the account picked was not saved: {error}");
+        }
     }
-    replace(Snapshot {
-        budgets,
-        transactions: data.transactions.clone(),
-        accounts: data.accounts.clone(),
-        goals: data.goals.clone(),
-        starting_balance: data.starting_balance,
+    ledger().update(|l| l.account = id.to_owned());
+}
+
+/// Adds `account`, or replaces the one that has its id.
+pub fn save_account(account: Account) -> Result<(), String> {
+    change(|data| match data.accounts.iter_mut().find(|a| a.id == account.id) {
+        Some(old) => *old = account,
+        None => data.accounts.push(account),
+    })
+}
+
+/// Removes the account `id`, but not its transactions, nor the last account.
+pub fn delete_account(id: &str) -> Result<(), String> {
+    change(|data| {
+        if data.accounts.len() > 1 {
+            data.accounts.retain(|a| a.id != id);
+        }
     })
 }
 
@@ -157,17 +199,16 @@ pub fn import_json(text: &str) -> Result<(), String> {
 /// demo's. The web app replaces the budgets and goals too, although its dialog
 /// says that they are kept.
 pub fn restore_demo() -> Result<(), String> {
-    let data = ledger().get_untracked().data;
-    let demo = finance::seed(finance::today());
-    let mut accounts = data.accounts.clone();
-    accounts.extend(demo.accounts.into_iter().filter(|a| data.accounts.iter().all(|b| b.id != a.id)));
-    replace(Snapshot {
-        accounts,
-        transactions: demo.transactions,
-        budgets: data.budgets.clone(),
-        goals: data.goals.clone(),
-        starting_balance: demo.starting_balance,
-    })
+    let mut demo = finance::seed(finance::today());
+    let saved = change(|data| {
+        data.transactions = demo.transactions;
+        data.starting_balance = demo.starting_balance;
+        demo.accounts.retain(|a| data.accounts.iter().all(|b| b.id != a.id));
+        data.accounts.append(&mut demo.accounts);
+    });
+    // Where the demo's transactions are.
+    select_account(finance::MAIN);
+    saved
 }
 
 /// Leaves an empty ledger with the default budgets.
@@ -247,6 +288,7 @@ pub enum Sheet {
     Closed,
     Settings,
     Sync,
+    Accounts,
     /// Asks before the demo replaces the ledger.
     Restore,
     /// Asks before the ledger is emptied.

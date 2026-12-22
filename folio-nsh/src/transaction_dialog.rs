@@ -2,8 +2,7 @@
 
 use chrono::NaiveDate;
 use nsh_base::{
-    CalendarEntry, CalendarItemKind, DateTime, PickedDate, SelectItem, checkbox, date_picker,
-    select, theme,
+    CalendarEntry, CalendarItemKind, DateTime, PickedDate, checkbox, date_picker, theme,
 };
 use nsh_core::prelude::*;
 
@@ -13,8 +12,8 @@ use crate::{
     store::{self, Editor},
     toasts,
     ui::{
-        self, POPUP_AWAY, Variant, btn, field, icon, modal, modal_actions, modal_header, muted,
-        segment, segments, text_field, token,
+        self, POPUP_AWAY, Variant, btn, dropdown, field, icon, modal, modal_actions, modal_header,
+        muted, segment, segments, text_field, trigger,
     },
 };
 
@@ -54,7 +53,12 @@ fn form(title: &'static str, editing: Option<&Transaction>) -> View {
     );
     let note = signal(editing.map(|tx| tx.note.clone()).unwrap_or_default());
     let account = signal(SharedString::from(
-        editing.and_then(|tx| tx.account_id.clone()).unwrap_or_else(|| "acc-main".into()),
+        store::ledger().with_untracked(|l| {
+            // The account shown, for a new entry and for one of no account.
+            let own = editing.and_then(|tx| tx.account_id.as_deref());
+            let own = own.filter(|id| l.data.accounts.iter().any(|a| a.id == *id));
+            own.unwrap_or(l.account()).to_owned()
+        }),
     ));
     let recurring = signal(editing.is_some_and(|tx| tx.recurring == Some(true)));
     let id = stored(editing.map(|tx| tx.id.clone()));
@@ -192,63 +196,6 @@ fn form(title: &'static str, editing: Option<&Transaction>) -> View {
                 .on_press(submit)
                 .child(text(if editing.is_some() { "Save" } else { "Add" })),
         ))
-}
-
-/// What opens a list or a calendar: the look of an input, `title` and an icon.
-fn trigger(title: impl Fn() -> String + 'static, mark: nsh_core::element::ImageAsset) -> View {
-    view()
-        .h(px(44.0))
-        .w_full()
-        .flex_row()
-        .items_center()
-        .justify_between()
-        .gap_2()
-        .px_3()
-        .rounded(px(12.0))
-        .bg(move || theme().secondary)
-        .ring(px(1.0))
-        .ring_color(|| token("hairline"))
-        .focus_visible(|s| s.ring(px(2.0)).ring_color(move || theme().ring.opacity(0.7)))
-        .child(text(title).text_sm().truncate().flex_1())
-        .child(icon(mark, 16.0, muted))
-}
-
-fn dropdown(
-    label: &'static str,
-    value: Signal<SharedString>,
-    options: impl Fn() -> Vec<(SharedString, SharedString)> + 'static,
-) -> impl IntoElement {
-    let options = computed(options);
-    let title = move || {
-        options.with(|all| {
-            all.iter()
-                .find(|(id, _)| *id == value.get())
-                .map(|(_, title)| title.to_string())
-                .unwrap_or_default()
-        })
-    };
-    select()
-        .items(move || {
-            options.with(|all| {
-                all.iter()
-                    .map(|(id, title)| SelectItem::new(id.clone(), title.clone()))
-                    .collect::<Vec<_>>()
-            })
-        })
-        .value(move || Some(value.get()))
-        .on_change(move |next: &Option<SharedString>| {
-            if let Some(next) = next {
-                value.set(next.clone());
-            }
-        })
-        .accessibility_label(label)
-        .offset(px(4.0))
-        .popup_class(ui::POPUP)
-        .popup_starting_class(POPUP_AWAY)
-        .popup_ending_class(POPUP_AWAY)
-        .backdrop_class("bg-black/50")
-        .item_class("rounded-sm px-3 py-2.5 text-sm focus:bg-accent selected:font-medium")
-        .trigger(trigger(title, ui::CHEVRON_DOWN))
 }
 
 fn date_field(date: Signal<NaiveDate>) -> impl IntoElement {

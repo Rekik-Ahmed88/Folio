@@ -52,7 +52,7 @@ pub fn activity() -> impl IntoElement {
     let days = computed(move || {
         let month = store::month().get().0;
         store::ledger().with(|l| {
-            query.with(|q| finance::days(&l.data.transactions, &month, kind.get(), q))
+            query.with(|q| finance::days(&l.shown(), &month, kind.get(), q))
         })
     });
     view()

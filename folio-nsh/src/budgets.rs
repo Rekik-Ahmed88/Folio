@@ -19,7 +19,7 @@ pub fn budgets() -> impl IntoElement {
     let stats = computed(|| {
         let month = store::month().get().0;
         store::ledger().with(|l| {
-            finance::month_stats(&l.data.transactions, &l.data.budgets, &month, finance::today())
+            finance::month_stats(&l.shown(), &l.data.budgets, &month, finance::today())
         })
     });
     // The category whose budget is being changed.

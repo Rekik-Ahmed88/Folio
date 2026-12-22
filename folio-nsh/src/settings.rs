@@ -57,6 +57,7 @@ pub fn settings_dialog() -> impl IntoElement {
                     .child(entry(ui::DOWNLOAD, "Export data", export_data))
                     .child(entry(ui::UPLOAD, "Import data", import_data))
                     .child(entry(ui::ARROW_LEFT_RIGHT, "Sync", || open(Sheet::Sync)))
+                    .child(entry(ui::WALLET, "Switch account", || open(Sheet::Accounts)))
                     .child(entry(ui::ROTATE_CCW, "Restore demo", || open(Sheet::Restore)))
                     .child(colored_entry(
                         ui::TRASH,

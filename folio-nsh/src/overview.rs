@@ -20,7 +20,7 @@ pub fn overview() -> impl IntoElement {
     let stats = computed(|| {
         let month = store::month().get().0;
         store::ledger()
-            .with(|l| finance::month_stats(&l.data.transactions, &l.data.budgets, &month, finance::today()))
+            .with(|l| finance::month_stats(&l.shown(), &l.data.budgets, &month, finance::today()))
     });
     view()
         .gap_6()
@@ -39,7 +39,7 @@ pub fn overview() -> impl IntoElement {
 
 fn hero(stats: Memo<MonthStats>) -> impl IntoElement {
     let balance = computed(|| {
-        store::ledger().with(|l| finance::balance(&l.data.transactions, l.data.starting_balance))
+        store::ledger().with(|l| finance::balance(&l.shown(), l.data.starting_balance))
     });
     let pace = move || {
         stats.with(|s| {
@@ -259,8 +259,7 @@ fn recent() -> impl IntoElement {
     let entries = computed(|| {
         let month = store::month().get().0;
         store::ledger().with(|l| {
-            l.data
-                .transactions
+            l.shown()
                 .iter()
                 .filter(|t| t.date.starts_with(&month))
                 .take(6)

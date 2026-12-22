@@ -9,7 +9,7 @@ Install with `adb install -r ".nsh/out/Folio Preview.apk"` after
 
 ## Settings
 
-- [ ] The dialog shows six entries and fits the screen; the ones that ask a
+- [ ] The dialog shows seven entries and fits the screen; the ones that ask a
       question come back to Settings.
 - [ ] **Export data** says "Data exported to Downloads" with no permission
       prompt, and the Files app shows `folio-export-<date>.json` in Downloads
@@ -26,6 +26,15 @@ Install with `adb install -r ".nsh/out/Folio Preview.apk"` after
 - [ ] **Clear all data**, then a restart: the ledger is still empty.
 - [ ] **Restore demo** brings the entries back and keeps a changed budget.
 - [ ] Back closes a question or Settings, not the app.
+
+## Accounts
+
+- [ ] Settings > **Switch account**: the dialog scrolls, and with the keyboard
+      open the name field and Create stay in reach.
+- [ ] Create works with one tap while the keyboard is open.
+- [ ] The Type list opens over the dialog and picks.
+- [ ] A long account name is cut off, with Edit and Delete still visible.
+- [ ] Picking an account changes every page, also after a restart.
 
 ## Messages
 

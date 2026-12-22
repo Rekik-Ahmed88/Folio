@@ -80,7 +80,7 @@ impl Months {
     pub fn new() -> Self {
         let series = computed(|| {
             let month = store::month().get().0;
-            store::ledger().with(|l| finance::monthly_series(&l.data.transactions, &month, 6))
+            store::ledger().with(|l| finance::monthly_series(&l.shown(), &month, 6))
         });
         let step = computed(move || {
             let max = series.with(|s| s.iter().fold(0.0, |m: f64, p| m.max(p.income).max(p.expense)));
