@@ -8,7 +8,7 @@ use nsh_core::{
 };
 
 use crate::{
-    accounts, activity, budgets, finance, insights, overview, settings,
+    accounts, activity, budgets, finance, goals, insights, overview, settings,
     store::{self, Editor, Month, Page, Sheet},
     sync_dialog, toasts, transaction_dialog,
     ui::{self, Variant, btn, icon, icon_btn, muted},
@@ -55,6 +55,7 @@ pub fn shell() -> impl IntoElement {
         .child(settings::clear_dialog())
         .child(sync_dialog::sync_dialog())
         .child(accounts::accounts_dialog())
+        .child(goals::goal_dialog())
         .child(toasts::toasts())
 }
 

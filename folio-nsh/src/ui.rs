@@ -147,6 +147,11 @@ pub fn btn(variant: Variant) -> ButtonElement {
     }
 }
 
+/// A ghost button for what takes something away.
+pub fn destructive(label: &'static str) -> ButtonElement {
+    btn(Variant::Ghost).child(text(label).text_color(move || theme().destructive))
+}
+
 /// A square ghost button of one icon.
 pub fn icon_btn(src: ImageAsset, label: &'static str) -> ButtonElement {
     btn(Variant::Ghost)

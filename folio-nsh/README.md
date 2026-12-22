@@ -60,5 +60,5 @@ nsh has no save dialog there (`src/export.rs`).
 
 ## Not in the prototype
 
-Editing goals, scanning with a desktop's webcam, the first-run tour, the splash
-screen.
+Scanning with a desktop's webcam, the first-run tour, the splash screen, folding
+the sidebar away.

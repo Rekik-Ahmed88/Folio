@@ -9,7 +9,7 @@ use crate::{
     store::{self, Sheet},
     toasts,
     ui::{
-        self, Variant, btn, dropdown, field, icon, modal, modal_actions, modal_header, muted,
+        self, Variant, btn, destructive, dropdown, field, icon, modal, modal_actions, modal_header, muted,
         text_field, token,
     },
 };
@@ -152,9 +152,6 @@ fn editor(form: Form) -> impl IntoElement {
     .otherwise(|| modal_header("Add account", "Add a new account to track."));
     let delete = when(move || changing() && several(), move || {
         destructive("Delete")
-            .h(px(44.0))
-            .px_4()
-            .rounded(px(12.0))
             .accessibility_label("Delete this account")
             .on_press(move || {
                 if let Some(row) = editing.get_untracked() {
@@ -248,8 +245,4 @@ fn account_row(row: Row, form: Form, several: fn() -> bool) -> impl IntoElement 
 
 fn small(button: ButtonElement) -> ButtonElement {
     button.h(px(36.0)).px_3().rounded(px(8.0))
-}
-
-fn destructive(label: &'static str) -> ButtonElement {
-    btn(Variant::Ghost).child(text(label).text_color(move || theme().destructive))
 }

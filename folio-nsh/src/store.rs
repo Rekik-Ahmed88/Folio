@@ -6,7 +6,7 @@ use nsh_core::prelude::*;
 use rusqlite::Connection;
 
 use crate::{
-    db::{self, Account, Budget, Snapshot, Transaction},
+    db::{self, Account, Budget, Goal, Snapshot, Transaction},
     finance,
 };
 
@@ -147,6 +147,18 @@ pub fn set_budget(category: &str, amount: f64) -> Result<(), String> {
     })
 }
 
+/// Adds `goal`, or replaces the one that has its id.
+pub fn save_goal(goal: Goal) -> Result<(), String> {
+    change(|data| match data.goals.iter_mut().find(|g| g.id == goal.id) {
+        Some(old) => *old = goal,
+        None => data.goals.push(goal),
+    })
+}
+
+pub fn delete_goal(id: &str) -> Result<(), String> {
+    change(|data| data.goals.retain(|g| g.id != id))
+}
+
 /// Shows the account `id` from now on, also after a restart.
 pub fn select_account(id: &str) {
     if let Some(conn) = ledger().get_untracked().conn {
@@ -279,6 +291,19 @@ pub fn edit(id: &str) {
     if let Some(tx) = found {
         editor().set(Editor::Edit(Rc::new(tx)));
     }
+}
+
+/// What the goal dialog is open for.
+#[derive(Clone, Default)]
+pub enum GoalEditor {
+    #[default]
+    Closed,
+    Create,
+    Edit(Rc<Goal>),
+}
+
+pub fn goal_editor() -> Signal<GoalEditor> {
+    global::<GoalEditor>()
 }
 
 /// The dialog that is open from the Settings button.

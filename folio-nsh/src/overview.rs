@@ -5,14 +5,14 @@ use nsh_base::{
     theme,
 };
 use nsh_core::{
-    element::{AnyElement, RowAccessor, Rows},
+    element::{RowAccessor, Rows},
     prelude::*,
 };
 
 use crate::{
     chart::{Months, Spread, Tone},
     finance::{self, Cents, Entry, MonthPoint, MonthStats},
-    store,
+    goals, store,
     ui::{self, Variant, btn, card, card_header, enter, icon, muted, token, tw},
 };
 
@@ -34,7 +34,7 @@ pub fn overview() -> impl IntoElement {
                 .child(where_it_went(stats).app_class(tw("lg:col-span-2"))),
         ))
         .child(enter(120.0, recent()))
-        .child(enter(180.0, goals()))
+        .child(enter(180.0, goals::goals()))
 }
 
 fn hero(stats: Memo<MonthStats>) -> impl IntoElement {
@@ -344,55 +344,4 @@ fn entry_row(entry: ReadSignal<Entry>, index: ReadSignal<usize>) -> impl IntoEle
                 .tabular_nums()
                 .text_color(move || if amount > 0.0 { token("income") } else { theme().foreground }),
         )
-}
-
-// ── Goals (read-only for now) ──────────────────────────────────────
-
-fn goals() -> impl IntoElement {
-    let list = || -> Vec<AnyElement> {
-        store::ledger().with(|l| {
-            l.data
-                .goals
-                .iter()
-                .map(|goal| {
-                    let (current, target) = (goal.current_amount, goal.target_amount);
-                    view()
-                        .gap(px(6.0))
-                        .p_3()
-                        .child(
-                            view()
-                                .flex_row()
-                                .justify_between()
-                                .child(text(goal.name.clone()).text_sm().font_weight(FontWeight::MEDIUM))
-                                .child(
-                                    text(format!(
-                                        "{} / {}",
-                                        finance::money(current, Cents::Auto),
-                                        finance::money(target, Cents::Auto)
-                                    ))
-                                    .text_sm()
-                                    .tabular_nums(),
-                                ),
-                        )
-                        .child(ui::bar(move || finance::percent(current, target).min(100.0), || theme().primary))
-                        .child(goal.deadline.as_ref().map(|deadline| {
-                            text(format!("Due {deadline}")).text_xs().text_color(muted)
-                        }))
-                        .into_element()
-                })
-                .collect()
-        })
-    };
-    card()
-        .p_5()
-        .gap_4()
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .gap_2()
-                .child(icon(ui::TARGET, 16.0, || theme().foreground))
-                .child(text("Savings Goals").text_sm().font_weight(FontWeight::MEDIUM)),
-        )
-        .child(view().gap_3().child(dynamic(list)))
 }

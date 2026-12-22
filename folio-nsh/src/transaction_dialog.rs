@@ -1,19 +1,18 @@
 //! The dialog that adds or edits a transaction (`src/components/finance/transaction-dialog.tsx`).
 
 use chrono::NaiveDate;
-use nsh_base::{
-    CalendarEntry, CalendarItemKind, DateTime, PickedDate, checkbox, date_picker, theme,
-};
+use nsh_base::{checkbox, theme};
 use nsh_core::prelude::*;
 
 use crate::{
+    date_field::date_field,
     db::Transaction,
     finance,
     store::{self, Editor},
     toasts,
     ui::{
-        self, POPUP_AWAY, Variant, btn, dropdown, field, icon, modal, modal_actions, modal_header,
-        muted, segment, segments, text_field, trigger,
+        self, Variant, btn, dropdown, field, icon, modal, modal_actions, modal_header, muted, segment,
+        segments, text_field,
     },
 };
 
@@ -150,7 +149,7 @@ fn form(title: &'static str, editing: Option<&Transaction>) -> View {
                     .flex_1()
                     .min_w_0(),
                 )
-                .child(field("Date", date_field(date)).flex_1().min_w_0()),
+                .child(field("Date", date_field("Date", move || Some(date.get()), move |day| date.set(day))).flex_1().min_w_0()),
         )
         .child(field(
             "Note",
@@ -198,74 +197,9 @@ fn form(title: &'static str, editing: Option<&Transaction>) -> View {
         ))
 }
 
-fn date_field(date: Signal<NaiveDate>) -> impl IntoElement {
-    date_picker()
-        .value(move || DateTime::Single(date.get().and_hms_opt(0, 0, 0)))
-        .on_change(move |picked: &PickedDate| {
-            if let Some(next) = picked.value.start() {
-                date.set(next.date());
-            }
-        })
-        .accessibility_label("Date")
-        .offset(px(4.0))
-        .popup_class("rounded-md bg-popover p-3 text-popover-foreground ring-1 ring-hairline shadow-lg transition duration-150")
-        .popup_starting_class(POPUP_AWAY)
-        .popup_ending_class(POPUP_AWAY)
-        .backdrop_class("bg-black/50")
-        .header_class("flex-row items-center justify-between pb-2")
-        .row_class("flex-row justify-between")
-        .item_class(
-            "h-9 min-w-9 items-center justify-center rounded-sm text-sm hover:bg-accent \
-             focus-visible:ring-2 focus-visible:ring-ring selected:bg-primary \
-             selected:text-primary-foreground data-outside:text-muted-foreground",
-        )
-        .render_item(|entry: &CalendarEntry| calendar_label(entry))
-        .trigger(trigger(
-            move || date.get().format("%b %-d, %Y").to_string(),
-            ui::CALENDAR,
-        ))
-}
-
-/// What the calendar writes on an item. nsh's own labels are bare numbers,
-/// for the weekdays and the month too.
-fn calendar_text(kind: CalendarItemKind, value: i32) -> String {
-    let index = usize::try_from(value).unwrap_or_default();
-    let name = match kind {
-        CalendarItemKind::Weekday => ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].get(index),
-        CalendarItemKind::MonthToggle | CalendarItemKind::Month => [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-        ]
-        .get(index.wrapping_sub(1)),
-        CalendarItemKind::Previous => Some(&"‹"),
-        CalendarItemKind::Next => Some(&"›"),
-        _ => None,
-    };
-    name.map_or_else(|| value.to_string(), |name| (*name).to_owned())
-}
-
-fn calendar_label(entry: &CalendarEntry) -> impl IntoElement + use<> {
-    let label = text(calendar_text(entry.kind, entry.value));
-    match entry.kind {
-        CalendarItemKind::Weekday => label.text_xs().text_color(muted),
-        CalendarItemKind::MonthToggle | CalendarItemKind::YearToggle => {
-            label.font_weight(FontWeight::MEDIUM)
-        }
-        _ => label,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{CalendarItemKind, calendar_text, parse_amount};
-
-    #[test]
-    fn the_calendar_names_months_and_weekdays() {
-        assert_eq!(calendar_text(CalendarItemKind::MonthToggle, 12), "Dec");
-        assert_eq!(calendar_text(CalendarItemKind::Month, 1), "Jan");
-        assert_eq!(calendar_text(CalendarItemKind::Weekday, 0), "Su");
-        assert_eq!(calendar_text(CalendarItemKind::Day, 22), "22");
-        assert_eq!(calendar_text(CalendarItemKind::YearToggle, 2026), "2026");
-    }
+    use super::parse_amount;
 
     #[test]
     fn amounts_are_positive_whole_cents() {

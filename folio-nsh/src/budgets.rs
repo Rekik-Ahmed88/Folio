@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// The budget typed, in dollars and whole cents. Zero takes it away.
-fn parse_budget(typed: &str) -> Option<f64> {
+pub fn parse_budget(typed: &str) -> Option<f64> {
     let amount: f64 = typed.trim().replace(',', "").parse().ok()?;
     (amount.is_finite() && amount >= 0.0).then(|| (amount * 100.0).round() / 100.0)
 }

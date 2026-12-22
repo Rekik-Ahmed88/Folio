@@ -643,3 +643,64 @@ fn an_imported_ledger_with_other_accounts_shows() {
     assert_eq!(shown(&app, "account-name"), "Main");
     assert_eq!(shown(&app, "balance"), "$33,269.94");
 }
+
+// ── Savings goals ───────────────────────────────────────────────────────────
+
+#[test]
+fn a_goal_is_added_changed_and_deleted() {
+    let mut app = start(390.0, 844.0);
+    app.press("role:button[Add goal]").unwrap();
+    app.wait_for("role:dialog[Add goal]").unwrap();
+    app.type_text("label:Name", "Bike").unwrap();
+    for target in ["", "0", "soon"] {
+        app.clear("label:Target").unwrap();
+        app.type_text("label:Target", target).unwrap();
+        app.press("role:button[Create]").unwrap();
+        app.wait_for("Enter a valid goal name and target amount").unwrap();
+    }
+    app.clear("label:Target").unwrap();
+    app.type_text("label:Target", "1,200").unwrap();
+    app.type_text("label:Current", "-5").unwrap();
+    app.press("role:button[Create]").unwrap();
+    app.wait_for("Enter what you have saved so far, or leave it empty").unwrap();
+    app.clear("label:Current").unwrap();
+    app.press("role:button[Create]").unwrap();
+    app.wait_for("Goal created").unwrap();
+    app.wait_for("$0 / $1,200").unwrap();
+
+    app.press("role:button[Bike, $0 / $1,200]").unwrap();
+    app.wait_for("Edit \"Bike\"").unwrap();
+    app.clear("label:Current").unwrap();
+    app.type_text("label:Current", "300.50").unwrap();
+    app.press("role:button[Save]").unwrap();
+    app.wait_for("Goal updated").unwrap();
+    app.press("role:button[Bike, $300.50 / $1,200]").unwrap();
+    app.press("role:button[Delete]").unwrap();
+    app.wait_for("Goal deleted").unwrap();
+    app.wait_for_gone("Bike", GONE).unwrap();
+    app.wait_for("Emergency fund").unwrap();
+}
+
+#[test]
+fn a_deadline_is_kept_cleared_and_picked() {
+    let mut app = start(1100.0, 800.0);
+    let vacation = "role:button[Vacation, $1,800 / $5,000]";
+    app.press(vacation).unwrap();
+    app.wait_for("Aug 1, 2026").unwrap();
+    app.press("role:button[Save]").unwrap();
+    app.wait_for("Goal updated").unwrap();
+    app.wait_for("Due 2026-08-01").unwrap();
+
+    app.press(vacation).unwrap();
+    app.press("label:Deadline").unwrap();
+    app.press("20").unwrap();
+    app.wait_for("Aug 20, 2026").unwrap();
+    app.press("role:button[Save]").unwrap();
+    app.wait_for("Due 2026-08-20").unwrap();
+
+    app.press(vacation).unwrap();
+    app.press("role:button[Clear deadline]").unwrap();
+    app.wait_for("Pick a date").unwrap();
+    app.press("role:button[Save]").unwrap();
+    app.wait_for_gone("Due 2026-08-20", GONE).unwrap();
+}

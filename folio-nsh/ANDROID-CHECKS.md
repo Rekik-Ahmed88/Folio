@@ -36,6 +36,14 @@ Install with `adb install -r ".nsh/out/Folio Preview.apk"` after
 - [ ] A long account name is cut off, with Edit and Delete still visible.
 - [ ] Picking an account changes every page, also after a restart.
 
+## Savings goals
+
+- [ ] Add goal and a tap on a goal open the dialog; Target and Current bring up
+      the number keyboard and stay above it, side by side.
+- [ ] Create and Save work with one tap while the keyboard is open.
+- [ ] The calendar opens for the deadline, and the X beside it takes the date
+      away.
+
 ## Messages
 
 - [ ] A message is readable above an open dialog (try a wrong amount in Add
