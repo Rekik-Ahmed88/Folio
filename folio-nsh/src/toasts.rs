@@ -108,12 +108,13 @@ fn stack(state: ToastStackState) -> impl IntoElement {
                 .ending_class("opacity-0 scale-95")
                 .child(text(move || item.get().1).text_sm())
         }));
-    // Above the page or the dialog it is in, clear of the dock on phones.
+    // Above the page or the dialog it is in, clear of the dock and of the
+    // keyboard on phones.
     overlay()
         .left_0()
         .right_0()
         .items_center()
-        .bottom(|| dock::covered().max(safe_area().bottom) + px(16.0))
+        .bottom(|| dock::covered().max(safe_area().bottom).max(keyboard_height()) + px(16.0))
         .pointer_events(PointerEvents::BoxNone)
         .child(stack)
 }

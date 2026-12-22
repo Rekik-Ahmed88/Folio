@@ -232,6 +232,9 @@ fn running(targets: Targets) -> impl IntoElement {
         // something else must not press it.
         .auto_focus(false)
         .on_cancel(finish)
+        // On Android a dialog starts below the status bar otherwise, and the
+        // frame would be that much too low.
+        .status_bar_translucent(true)
         .child(content)
 }
 

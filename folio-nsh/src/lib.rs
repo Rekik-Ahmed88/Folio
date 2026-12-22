@@ -11,6 +11,7 @@ mod chart;
 pub mod csv;
 mod date_field;
 mod dock;
+mod edge_guard;
 mod export;
 pub mod finance;
 mod goals;
@@ -41,6 +42,7 @@ fn native(registry: &mut Registry) {
 #[native_components(android)]
 fn components(components: &nsh::Components) {
     scanner::register(components);
+    edge_guard::register(components);
 }
 
 #[component]

@@ -12,7 +12,7 @@ use crate::{
     store::{self, Editor, Month, Page, Sheet, sidebar_open},
     sync_dialog, toasts, transaction_dialog,
     tour::{self, Targets},
-    ui::{self, Variant, btn, hint, icon, icon_btn, muted, wide},
+    ui::{self, Variant, btn, hint, icon, icon_btn, muted, short, wide},
 };
 
 pub const NAV: [(&str, ImageAsset); 4] = [
@@ -42,7 +42,8 @@ pub fn shell() -> impl IntoElement {
                             .items_center()
                             .pt_6()
                             .pb(|| dock::covered() + px(24.0))
-                            .px(move || px(if wide() { 32.0 } else { 16.0 }))
+                            .pl(left_gap)
+                            .pr(right_gap)
                             .child(view().w_full().max_w(px(960.0)).child(dynamic(page))),
                     ),
                 )
@@ -68,6 +69,16 @@ fn page() -> AnyElement {
     }
 }
 
+/// The page's margin at the left, clear of a phone's camera, which the
+/// sidebar keeps off where there is one.
+fn left_gap() -> Points {
+    if wide() { px(32.0) } else { safe_area().left + px(16.0) }
+}
+
+fn right_gap() -> Points {
+    safe_area().right + px(if wide() { 32.0 } else { 16.0 })
+}
+
 fn logo(named: impl Fn() -> bool + 'static) -> View {
     view()
         .flex_row()
@@ -90,14 +101,22 @@ fn sidebar(targets: Targets, aside: ElementRef) -> impl IntoElement {
     view()
         .element_ref(&aside)
         .test_id("sidebar")
-        .w(|| px(if sidebar_open() { 224.0 } else { 64.0 }))
+        .w(|| safe_area().left + px(if sidebar_open() { 224.0 } else { 64.0 }))
         .overflow_hidden()
-        .px_4()
-        .py_6()
+        .pl(|| safe_area().left + px(16.0))
+        .pr_4()
+        .pt(|| safe_area().top + px(if short() { 8.0 } else { 24.0 }))
+        .pb(|| safe_area().bottom + px(if short() { 8.0 } else { 24.0 }))
         .border_r_1()
         .border_color(move || theme().border.opacity(0.8))
-        .child(logo(sidebar_open).px(|| px(if sidebar_open() { 8.0 } else { 0.0 })).mb_8())
-        .child(view().flex_1().gap_1().child(
+        .child(
+            logo(sidebar_open)
+                .px(|| px(if sidebar_open() { 8.0 } else { 0.0 }))
+                .mb(|| px(if short() { 12.0 } else { 32.0 })),
+        )
+        // It scrolls if the window is too low for it. The room around the
+        // buttons is for the ring of the one with the keyboard focus.
+        .child(scroll().flex_1().min_h_0().m(px(-4.0)).child(view().p_1().gap_1().child(
             NAV.iter().enumerate().map(|(i, &(label, mark))| {
                 let on = move || store::page().get().0 == i;
                 let color = move || if on() { theme().foreground } else { muted() };
@@ -115,22 +134,26 @@ fn sidebar(targets: Targets, aside: ElementRef) -> impl IntoElement {
                         text(label).text_sm().font_weight(FontWeight::MEDIUM).text_color(color)
                     }))
             }).collect::<Vec<_>>(),
-        ))
+        )))
         .child(
             view()
-                .mt_4()
-                .pt_4()
+                .mt(|| px(if short() { 8.0 } else { 16.0 }))
+                .pt(|| px(if short() { 8.0 } else { 16.0 }))
                 .border_t_1()
                 .border_color(move || theme().border.opacity(0.8))
                 .child(account_button()),
         )
-        .child(settings_button().element_ref(&targets.sidebar_settings).mt_3())
+        .child(
+            settings_button()
+                .element_ref(&targets.sidebar_settings)
+                .mt(|| px(if short() { 4.0 } else { 12.0 })),
+        )
 }
 
 /// A row of the sidebar: its icon stays in the middle when it is folded.
 fn rail_button(height: f32) -> ButtonElement {
     button()
-        .h(px(height))
+        .h(move || px(if short() { 36.0 } else { height }))
         .flex_row()
         .items_center()
         .px(|| px(if sidebar_open() { 12.0 } else { 8.0 }))
@@ -189,7 +212,8 @@ fn header(targets: Targets, aside: ElementRef) -> impl IntoElement {
     view()
         .pt_safe_area_plus(px(12.0))
         .pb_3()
-        .px(move || px(if wide() { 32.0 } else { 16.0 }))
+        .pl(left_gap)
+        .pr(right_gap)
         .border_b_1()
         .border_color(move || theme().border.opacity(0.8))
         .items_center()

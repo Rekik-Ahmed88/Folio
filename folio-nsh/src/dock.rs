@@ -6,6 +6,7 @@ use nsh_base::{button, theme};
 use nsh_core::{Haptic, PanActivation, TouchEvent, TouchPhase, prelude::*};
 
 use crate::{
+    edge_guard::edge_guard,
     shell::NAV,
     store::{self, Page},
     tour::Targets,
@@ -158,7 +159,14 @@ pub fn dock(targets: Targets) -> impl IntoElement {
                 .app_class(tw("absolute inset-0 bg-linear-to-t from-background to-transparent"))
                 .pointer_events(PointerEvents::None),
         )
-        .child(bar)
+        .child(
+            view()
+                .w_full()
+                .items_center()
+                .pointer_events(PointerEvents::BoxNone)
+                .child(edge_guard(HEIGHT))
+                .child(bar),
+        )
 }
 
 fn pill(x: AnimatedValue, slot: f32) -> impl IntoElement {

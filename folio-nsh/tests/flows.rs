@@ -83,6 +83,46 @@ fn adding_an_expense_updates_the_balance() {
 }
 
 #[test]
+fn back_closes_an_open_list_or_calendar_before_its_dialog() {
+    let mut app = start(400.0, 860.0);
+    app.press("role:button[Add transaction]").unwrap();
+    app.wait_for("role:dialog[Add transaction]").unwrap();
+    for (field, inside) in [("label:Category", "Travel"), ("label:Date", "Mo")] {
+        app.press(field).unwrap();
+        app.wait_for(inside).unwrap();
+        app.back().unwrap();
+        app.wait_for_gone(inside, GONE).unwrap();
+        app.wait_for("role:dialog[Add transaction]").unwrap();
+    }
+    // A choice closes the list, and nothing is left for Back to close first.
+    app.press("label:Category").unwrap();
+    app.press("Health").unwrap();
+    app.wait_for_gone("Travel", GONE).unwrap();
+    app.back().unwrap();
+    app.wait_for_gone("role:dialog[Add transaction]", GONE).unwrap();
+}
+
+#[test]
+fn a_message_stays_above_the_keyboard() {
+    let mut app = start(400.0, 860.0);
+    app.press("role:button[Add transaction]").unwrap();
+    app.wait_for("role:dialog[Add transaction]").unwrap();
+    app.set_environment("keyboard", |e| e.keyboard_height = px(320.0)).unwrap();
+    app.press("role:button[Add]").unwrap();
+    let message = "Enter an amount greater than zero.";
+    app.wait_for(message).unwrap();
+    // The page has it too, under the dialog's.
+    let ends: Vec<f32> = app
+        .screen()
+        .layout_nodes()
+        .into_iter()
+        .filter(|node| node.text.as_ref().is_some_and(|t| &*t.text.text == message))
+        .map(|node| f32::from(node.bounds.origin.y + node.bounds.size.height))
+        .collect();
+    assert!(!ends.is_empty() && ends.iter().all(|end| *end < 860.0 - 320.0), "{ends:?}");
+}
+
+#[test]
 fn income_switches_the_categories() {
     let mut app = start(1100.0, 800.0);
     app.press("role:button[Add transaction]").unwrap();
@@ -745,6 +785,25 @@ fn the_sidebar_folds_to_its_icons() {
     app.press("role:button[Expand sidebar]").unwrap();
     app.wait_for("id:account-name").unwrap();
     assert_eq!(place(&app, "id:sidebar")[2], 224.0);
+}
+
+/// A phone on its side: 384 pt high, with its bars and its camera.
+#[test]
+fn the_sidebar_fits_a_phone_on_its_side() {
+    let mut app = start(832.0, 384.0);
+    app.set_environment("a phone's bars", |e| {
+        e.safe_area.top = px(24.0);
+        e.safe_area.bottom = px(16.0);
+        e.safe_area.left = px(30.0);
+    })
+    .unwrap();
+    let mut above = 24.0;
+    for name in ["Overview", "Activity", "Budgets", "Insights", "Main", "Settings"] {
+        let [left, top, _, height] = place(&app, &format!("role:button[{name}]"));
+        assert!(top >= above && left >= 30.0, "{name} at {left}, {top}, under {above}");
+        above = top + height;
+    }
+    assert!(above <= 384.0 - 16.0, "ends at {above}");
 }
 
 #[test]

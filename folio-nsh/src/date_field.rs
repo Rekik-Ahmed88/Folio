@@ -1,10 +1,10 @@
 //! A field that opens a calendar to pick a day.
 
 use chrono::NaiveDate;
-use nsh_base::{CalendarEntry, CalendarItemKind, DateTime, PickedDate, date_picker};
+use nsh_base::{CalendarEntry, CalendarItemKind, DatePickerEvent, DateTime, PickedDate, date_picker};
 use nsh_core::prelude::*;
 
-use crate::ui::{self, POPUP_AWAY, muted, trigger};
+use crate::ui::{self, POPUP_AWAY, follow_popup, muted, trigger};
 
 /// `value` is none while no day is picked.
 pub fn date_field(
@@ -12,7 +12,14 @@ pub fn date_field(
     value: impl Fn() -> Option<NaiveDate> + Copy + 'static,
     on_pick: impl Fn(NaiveDate) + 'static,
 ) -> impl IntoElement {
+    let open = signal(false);
     date_picker()
+        .open(move || Some(open.get()))
+        .on_open_change(move |event: &DatePickerEvent| {
+            if let DatePickerEvent::OpenChange(now, _) = event {
+                follow_popup(open, *now);
+            }
+        })
         .value(move || DateTime::Single(value().and_then(|day| day.and_hms_opt(0, 0, 0))))
         .on_change(move |picked: &PickedDate| {
             if let Some(next) = picked.value.start() {

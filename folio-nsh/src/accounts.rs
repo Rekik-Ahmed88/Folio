@@ -9,7 +9,7 @@ use crate::{
     store::{self, Sheet},
     toasts,
     ui::{
-        self, Variant, btn, destructive, dropdown, field, icon, modal, modal_actions, modal_header, muted,
+        self, Variant, btn, destructive, dropdown, field, icon, modal, modal_actions, modal_header,
         text_field, token,
     },
 };
@@ -222,9 +222,11 @@ fn account_row(row: Row, form: Form, several: fn() -> bool) -> impl IntoElement 
                 .accessibility_label(format!("{} ({})", row.name, row.kind))
                 .hover(|s| s.bg(move || theme().accent.opacity(0.6)))
                 .on_press(move || store::select_account(&picked))
-                .child(icon(ui::CHECK, 14.0, move || {
-                    if on.get() { token("income") } else { muted().opacity(0.0) }
-                }))
+                // Hidden by opacity: Android draws an icon in a transparent color black.
+                .child(
+                    icon(ui::CHECK, 14.0, || token("income"))
+                        .opacity(move || if on.get() { 1.0_f32 } else { 0.0 }),
+                )
                 .child(
                     text(format!("{} ({})", row.name, row.kind)).text_sm().truncate().flex_1().min_w_0(),
                 ),

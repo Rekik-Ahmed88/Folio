@@ -65,8 +65,8 @@ To see the first-run tour by itself again, delete the row `tour`.
 ## Export and import
 
 Settings writes and reads the current app's own JSON format, so a ledger moves
-between the two apps as a file. On Android an export goes to Downloads, because
-nsh has no save dialog there (`src/export.rs`).
+between the two apps as a file. On Android (10 or later) an export goes to
+Downloads, because nsh has no save dialog there (`src/export.rs`).
 
 `ANDROID-CHECKS.md` lists what still has to be tried on a phone.
 

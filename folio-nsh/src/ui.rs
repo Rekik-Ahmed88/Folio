@@ -1,7 +1,7 @@
 //! The app's look: tokens, icons and the styled parts the pages share
 //! (the web app's `src/components/ui`).
 
-use nsh_base::{ButtonElement, SelectItem, button, dialog, input, select, theme, tooltip};
+use nsh_base::{ButtonElement, SelectEvent, SelectItem, button, dialog, input, select, theme, tooltip};
 use nsh_core::{
     element::{AdaptiveColor, FontAsset, Image, ImageAsset},
     prelude::*,
@@ -24,6 +24,11 @@ pub fn tw(classes: &'static str) -> Option<SharedString> {
 /// Room for the sidebar (Tailwind's `md`).
 pub fn wide() -> bool {
     window().width >= px(768.0)
+}
+
+/// A window as low as a phone on its side.
+pub fn short() -> bool {
+    window().height < px(480.0)
 }
 
 /// `color` as it is in the appearance shown, for the parts of a native field
@@ -301,6 +306,7 @@ pub fn dropdown(
     options: impl Fn() -> Vec<(SharedString, SharedString)> + 'static,
 ) -> impl IntoElement {
     let options = computed(options);
+    let open = signal(false);
     let title = move || {
         options.with(|all| {
             all.iter()
@@ -323,6 +329,12 @@ pub fn dropdown(
                 value.set(next.clone());
             }
         })
+        .open(move || Some(open.get()))
+        .on_open_change(move |event: &SelectEvent| {
+            if let SelectEvent::OpenChange(now, _) = event {
+                follow_popup(open, *now);
+            }
+        })
         .accessibility_label(label)
         .offset(px(4.0))
         .popup_class(POPUP)
@@ -331,6 +343,28 @@ pub fn dropdown(
         .backdrop_class("bg-black/50")
         .item_class("rounded-sm px-3 py-2.5 text-sm focus:bg-accent selected:font-medium")
         .trigger(trigger(title, CHEVRON_DOWN))
+}
+
+/// The list or calendar that is open, by the signal it opens with.
+#[derive(Clone, Default)]
+struct OpenPopup(Option<Signal<bool>>);
+
+/// Opens or closes a list or calendar as nsh asks. It needs no keyboard, and
+/// Android's Back closes it first: nsh hands Back to the dialog around it.
+pub fn follow_popup(open: Signal<bool>, now: bool) {
+    open.set(now);
+    global::<OpenPopup>().set(OpenPopup(now.then_some(open)));
+    if now {
+        dismiss_keyboard();
+    }
+}
+
+/// Closes the open list or calendar; false if there is none.
+fn close_popup() -> bool {
+    let popup = global::<OpenPopup>().get_untracked().0;
+    global::<OpenPopup>().set(OpenPopup(None));
+    // The signal is gone if its dialog closed with the list still open.
+    popup.is_some_and(|open| open.try_set(false))
 }
 
 /// What the pointer resting on an element shows beside it, while `on()`.
@@ -391,7 +425,13 @@ pub fn modal(
         .justify_center()
         .p_safe_area()
         .child(view().w_full().max_w(px(width + 32.0)).p_4().child(card));
-    dialog().label(label).animation(ModalAnimation::Fade).on_cancel(on_close).child(
+    let back = move || {
+        if !close_popup() {
+            on_close();
+        }
+    };
+    // `close_on_escape` would close it before `back` is asked.
+    dialog().label(label).animation(ModalAnimation::Fade).close_on_escape(false).on_cancel(back).child(
         view()
             .flex_1()
             // The card gets the room above the keyboard and scrolls in it.
