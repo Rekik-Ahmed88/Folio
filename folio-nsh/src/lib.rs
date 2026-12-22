@@ -1,12 +1,15 @@
-//! Folio on Native Shell: the Overview and Activity pages, the transaction
-//! dialog and sync, with no webview and no JavaScript.
+//! Folio on Native Shell: its four pages, the transaction dialog and
+//! sync, with no webview and no JavaScript.
 
 // The web app's own persistence code, compiled as it is.
 #[path = "../../src-tauri/src/db.rs"]
 pub mod db;
 mod activity;
+mod budgets;
+mod chart;
 pub mod csv;
 pub mod finance;
+mod insights;
 mod overview;
 pub mod scanner;
 mod settings;

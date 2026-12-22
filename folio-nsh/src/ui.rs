@@ -168,7 +168,10 @@ pub fn card_header(title: &'static str, subtitle: &'static str) -> View {
 }
 
 /// A thin bar filled to `percent()` of its width.
-pub fn bar(percent: impl Fn() -> f64 + 'static, opacity: f32) -> View {
+pub fn bar(
+    percent: impl Fn() -> f64 + 'static,
+    color: impl Fn() -> AdaptiveColor + 'static,
+) -> View {
     view()
         .h(px(6.0))
         .rounded_full()
@@ -178,7 +181,7 @@ pub fn bar(percent: impl Fn() -> f64 + 'static, opacity: f32) -> View {
             view()
                 .h_full()
                 .rounded_full()
-                .bg(move || theme().primary.opacity(opacity))
+                .bg(color)
                 .w(move || relative((percent() / 100.0) as f32)),
         )
 }

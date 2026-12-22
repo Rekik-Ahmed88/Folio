@@ -1,6 +1,6 @@
 //! Pure ledger logic, ported from `src/lib/finance/{categories,format,stats,seed}.ts`.
 
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::OnceLock};
 
 use chrono::{Datelike, Local, NaiveDate};
 
@@ -97,8 +97,11 @@ pub fn money_signed(value: f64, cents: Cents) -> String {
     if value > 0.0 { format!("+{text}") } else { text }
 }
 
+/// The date tests run on, whenever they do.
+pub static FIXED_TODAY: OnceLock<NaiveDate> = OnceLock::new();
+
 pub fn today() -> NaiveDate {
-    Local::now().date_naive()
+    FIXED_TODAY.get().copied().unwrap_or_else(|| Local::now().date_naive())
 }
 
 pub fn month_key(date: NaiveDate) -> String {
@@ -155,34 +158,72 @@ pub struct MonthStats {
     pub expense: f64,
     pub net: f64,
     pub savings_rate: f64,
+    pub budget_total: f64,
     pub budget_remaining: f64,
+    pub days_elapsed: u32,
+    pub days_in_month: u32,
+    /// Spending per day so far, and for the whole month at that pace.
+    pub daily: f64,
+    pub projected: f64,
     /// Spending by category, largest first, categories without any left out.
     pub by_category: Vec<(&'static str, &'static str, f64)>,
+    /// The category that brought in the most, with its label.
+    pub top_income: Option<(&'static str, f64)>,
 }
 
-pub fn month_stats(txs: &[Transaction], budgets: &[Budget], month: &str) -> MonthStats {
+impl MonthStats {
+    pub fn spent_on(&self, category: &str) -> f64 {
+        self.by_category.iter().find(|(id, _, _)| *id == category).map_or(0.0, |c| c.2)
+    }
+}
+
+fn days_in(month: &str) -> u32 {
+    let (year, month) = parse_month(month);
+    NaiveDate::from_ymd_opt(year, month, 1).map_or(30, |d| d.num_days_in_month().into())
+}
+
+/// `month` in numbers, as of `today`.
+pub fn month_stats(
+    txs: &[Transaction],
+    budgets: &[Budget],
+    month: &str,
+    today: NaiveDate,
+) -> MonthStats {
     let income = total(txs, month, "income");
     let expense = total(txs, month, "expense");
-    let mut by_category: Vec<_> = EXPENSE
-        .iter()
-        .map(|&(id, label)| {
-            let spent = txs
-                .iter()
-                .filter(|t| t.kind == "expense" && t.category == id && t.date.starts_with(month))
-                .map(|t| t.amount)
-                .sum::<f64>();
-            (id, label, spent)
-        })
-        .filter(|(_, _, spent)| *spent > 0.0)
-        .collect();
-    by_category.sort_by(|a, b| b.2.total_cmp(&a.2));
+    let by_category = |kind: &str| {
+        let mut all: Vec<_> = categories_for(kind)
+            .iter()
+            .map(|&(id, label)| {
+                let amount = txs
+                    .iter()
+                    .filter(|t| t.kind == kind && t.category == id && t.date.starts_with(month))
+                    .map(|t| t.amount)
+                    .sum::<f64>();
+                (id, label, amount)
+            })
+            .filter(|(_, _, amount)| *amount > 0.0)
+            .collect();
+        all.sort_by(|a, b| b.2.total_cmp(&a.2));
+        all
+    };
+    let budget_total = budgets.iter().map(|b| b.amount).sum::<f64>();
+    let days_in_month = days_in(month);
+    let days_elapsed = if month_key(today) == month { today.day() } else { days_in_month };
+    let daily = expense / f64::from(days_elapsed);
     MonthStats {
         income,
         expense,
         net: income - expense,
         savings_rate: percent(income - expense, income),
-        budget_remaining: budgets.iter().map(|b| b.amount).sum::<f64>() - expense,
-        by_category,
+        budget_total,
+        budget_remaining: budget_total - expense,
+        days_elapsed,
+        days_in_month,
+        daily,
+        projected: daily * f64::from(days_in_month),
+        by_category: by_category("expense"),
+        top_income: by_category("income").first().map(|c| (c.1, c.2)),
     }
 }
 
@@ -318,6 +359,34 @@ pub fn day_title(date: &str) -> String {
 /// Newest first; ids break ties, as in the web app's store.
 pub fn sort(txs: &mut [Transaction]) {
     txs.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.cmp(&a.id)));
+}
+
+// ── Recurring entries ───────────────────────────────────────────────────────
+
+/// What the transactions marked "Recurring monthly" add to `month`: a copy of
+/// each on the same day, unless the month has it already or has no such day.
+/// A copy's id follows from its original's, so that two devices make the same
+/// one and a sync does not double it.
+pub fn recurring(txs: &[Transaction], month: &str) -> Vec<Transaction> {
+    let mut new: Vec<Transaction> = Vec::new();
+    for tx in txs.iter().filter(|t| t.recurring == Some(true)) {
+        let date = format!("{month}-{}", tx.date.get(8..10).unwrap_or_default());
+        if date.parse::<NaiveDate>().is_err() {
+            continue;
+        }
+        let copy = Transaction { id: format!("{}@{month}", tx.id), date, recurring: None, ..tx.clone() };
+        let same = |t: &Transaction| {
+            t.id == copy.id
+                || (t.date == copy.date
+                    && t.category == copy.category
+                    && t.amount == copy.amount
+                    && t.note == copy.note)
+        };
+        if !txs.iter().chain(&new).any(same) {
+            new.push(copy);
+        }
+    }
+    new
 }
 
 // ── Sync ────────────────────────────────────────────────────────────────────
@@ -489,6 +558,39 @@ mod tests {
     }
 
     #[test]
+    fn recurring_entries_are_posted_once_a_month() {
+        let entry = |id: &str, date: &str, note: &str, recurring| Transaction {
+            id: id.into(),
+            kind: "expense".into(),
+            category: "housing".into(),
+            amount: 900.0,
+            date: date.into(),
+            note: note.into(),
+            recurring,
+            account_id: None,
+        };
+        let mut all = vec![
+            entry("rent", "2026-11-05", "Rent", Some(true)),
+            entry("late", "2026-10-31", "Fee", Some(true)),
+            entry("once", "2026-11-06", "Repair", None),
+        ];
+        let new = recurring(&all, "2027-02");
+        assert_eq!(new.len(), 1, "February has no 31st");
+        assert_eq!((&*new[0].id, &*new[0].date), ("rent@2027-02", "2027-02-05"));
+        assert_eq!(new[0].recurring, None, "a copy makes no copies");
+        all.extend(new);
+        assert!(recurring(&all, "2027-02").is_empty());
+        // Changing the copy does not bring the original's back.
+        all.last_mut().unwrap().amount = 950.0;
+        assert!(recurring(&all, "2027-02").is_empty());
+        // Marked again in a later month: still one copy.
+        all.push(entry("rent-2", "2026-12-05", "Rent", Some(true)));
+        assert_eq!(recurring(&all, "2027-03").iter().filter(|t| t.note == "Rent").count(), 1);
+        // In their own month the originals stand for themselves.
+        assert!(recurring(&all[..1], "2026-11").is_empty());
+    }
+
+    #[test]
     fn activity_is_grouped_and_filtered() {
         let ledger = seed(NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
         let days = |kind, query| super::days(&ledger.transactions, "2026-12", kind, query);
@@ -524,7 +626,16 @@ mod tests {
     #[test]
     fn stats_of_a_complete_demo_month() {
         let ledger = seed(NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
-        let stats = month_stats(&ledger.transactions, &ledger.budgets, "2026-11");
+        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+        let stats = month_stats(&ledger.transactions, &ledger.budgets, "2026-11", today);
+        assert_eq!((stats.days_elapsed, stats.days_in_month), (30, 30));
+        assert!((stats.projected - stats.expense).abs() < 1e-6, "a past month is all there");
+        assert_eq!(stats.top_income, Some(("Salary", 7400.0)));
+        assert_eq!((stats.spent_on("housing"), stats.spent_on("travel")), (2150.0, 0.0));
+        assert_eq!(stats.budget_total, 4310.0);
+        let now = month_stats(&ledger.transactions, &ledger.budgets, "2026-12", today);
+        assert_eq!((now.days_elapsed, now.days_in_month), (22, 31));
+        assert!((now.projected - now.expense / 22.0 * 31.0).abs() < 1e-6);
         assert_eq!(stats.income, 8600.0);
         assert!((stats.expense - 3372.22).abs() < 1e-6, "{}", stats.expense);
         assert_eq!(stats.by_category[0], ("housing", "Housing", 2150.0));

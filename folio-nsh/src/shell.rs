@@ -8,7 +8,7 @@ use nsh_core::{
 };
 
 use crate::{
-    activity, finance, overview, settings,
+    activity, budgets, finance, insights, overview, settings,
     store::{self, Editor, Month, Page, Sheet},
     sync_dialog, toasts, transaction_dialog,
     ui::{self, Variant, btn, icon, icon_btn, muted},
@@ -59,13 +59,8 @@ fn page() -> AnyElement {
     match store::page().get().0 {
         0 => overview::overview().into_element(),
         1 => activity::activity().into_element(),
-        other => view()
-            .items_center()
-            .gap_1()
-            .py(px(96.0))
-            .child(text(NAV[other].0).font_family(ui::SERIF.family).text_2xl())
-            .child(text("Not part of this prototype.").text_sm().text_color(muted))
-            .into_element(),
+        2 => budgets::budgets().into_element(),
+        _ => insights::insights().into_element(),
     }
 }
 

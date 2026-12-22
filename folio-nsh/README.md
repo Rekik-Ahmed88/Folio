@@ -1,6 +1,6 @@
 # Folio, nsh prototype
 
-The Overview and Activity pages, the transaction dialog and device sync in Rust with
+The four pages, the transaction dialog and device sync in Rust with
 [nsh](https://github.com/longbridge/nsh) 0.10.1: GTK4 on Linux, Direct2D on
 Windows, Android views on Android. No webview and no JavaScript.
 
@@ -45,7 +45,7 @@ must be installed where it runs.
 
 ## Not in the prototype
 
-Budgets and Insights pages, several accounts (every transaction shows, whatever
+Several accounts (every transaction shows, whatever
 its account), editing goals, scanning with a desktop's webcam, the first-run
 tour, the splash screen. Settings has the theme and Sync; exporting, importing,
 restoring the demo and clearing the data are missing.

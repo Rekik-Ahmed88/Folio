@@ -1,10 +1,7 @@
 //! The Overview page (`src/components/overview`).
 
 use nsh_base::{
-    plot::{
-        AxisPlacement, Curve, Scale, TickFormat, area, grid, line, plot,
-        plot_axis,
-    },
+    plot::{Curve, Scale, area, line},
     theme,
 };
 use nsh_core::{
@@ -13,6 +10,7 @@ use nsh_core::{
 };
 
 use crate::{
+    chart::{Months, Spread, Tone},
     finance::{self, Cents, Entry, MonthPoint, MonthStats},
     store,
     ui::{self, Variant, btn, card, card_header, enter, icon, muted, token, tw},
@@ -22,7 +20,7 @@ pub fn overview() -> impl IntoElement {
     let stats = computed(|| {
         let month = store::month().get().0;
         store::ledger()
-            .with(|l| finance::month_stats(&l.data.transactions, &l.data.budgets, &month))
+            .with(|l| finance::month_stats(&l.data.transactions, &l.data.budgets, &month, finance::today()))
     });
     view()
         .gap_6()
@@ -131,38 +129,9 @@ fn metric(
 
 // ── Cash flow ───────────────────────────────────────────────────────────────
 
-/// A round top for the y axis: four equal steps that reach `max`.
-fn nice_step(max: f64) -> f64 {
-    let raw = (max / 4.0).max(1.0);
-    let magnitude = 10_f64.powf(raw.log10().floor());
-    [1.0, 1.5, 2.0, 2.5, 3.0, 5.0, 7.5, 10.0]
-        .into_iter()
-        .map(|m| m * magnitude)
-        .find(|step| *step >= raw)
-        .unwrap_or(raw)
-}
-
-fn short_amount(value: f64) -> String {
-    if value >= 1000.0 {
-        let thousands = value / 1000.0;
-        if thousands.fract() == 0.0 { format!("{thousands:.0}k") } else { format!("{thousands:.1}k") }
-    } else {
-        format!("{value:.0}")
-    }
-}
-
 fn cash_flow() -> View {
-    let series = computed(|| {
-        let month = store::month().get().0;
-        store::ledger().with(|l| finance::monthly_series(&l.data.transactions, &month, 6))
-    });
-    let hovered = signal(None::<u32>);
-    let step = computed(move || {
-        series.with(|s| nice_step(s.iter().fold(0.0, |m: f64, p| m.max(p.income).max(p.expense))))
-    });
-    let ticks = move || Some((0..=4).map(|i| f64::from(i) * step.get()).collect::<Vec<_>>());
-    // The months, which the pointer moves between.
-    let months = move || Rows::from_columns(series.with(Vec::len), []);
+    let chart = Months::new();
+    let series = chart.series;
     // The curves, drawn through many points as nsh's own overshoots.
     let curves = computed(move || {
         series.with(|s| {
@@ -196,23 +165,13 @@ fn cash_flow() -> View {
             .curve(Curve::Linear)
             .hover_dot_class("hidden")
     };
-    let chart = plot()
-        .data(months)
+    let plot = chart
+        .plot(Tone::Colored)
         .x_scale(Scale::Linear { domain: Some([0.0, 5.0]), reverse: false })
-        .y_scale(move || {
-            Some(Scale::Linear { domain: Some([0.0, step.get() * 4.0]), reverse: false })
-        })
         .accessibility_label("Income and spending over the last six months")
         .cross_line_class("w-px bg-border")
         .dot_class("size-2 rounded-full bg-foreground")
-        .on_hover_change(move |index: &Option<u32>| hovered.set(*index))
-        .tooltip_content(tooltip(series, hovered))
-        .flex_1()
-        .ml(px(36.0))
-        .mr(px(8.0))
-        .mt(px(8.0))
-        .mb(px(24.0))
-        .child(grid().y(ticks).stroke_color(move || theme().border))
+        .child(chart.grid())
         .child(
             wash("expense")
                 .background_class("bg-linear-to-b from-chart/18 to-chart/0"),
@@ -231,61 +190,14 @@ fn cash_flow() -> View {
                 .stroke_color(|| token("income"))
                 .stroke_width(px(1.75)),
         )
-        .child(
-            plot_axis()
-                .placement(AxisPlacement::Left)
-                .tick_values(ticks)
-                .format(TickFormat::from_fn(|v, _| short_amount(v).into()))
-                .label_class("pr-2 text-xs text-muted-foreground"),
-        )
-        .child(
-            plot_axis()
-                .placement(AxisPlacement::Bottom)
-                .tick_values((0..6).map(f64::from).collect::<Vec<_>>())
-                .format(move || {
-                    let keys = series.with(|s| s.iter().map(|p| p.key.clone()).collect::<Vec<_>>());
-                    Some(TickFormat::from_fn(move |_, i| {
-                        keys.get(i).map_or("", |key| finance::month_short(key)).into()
-                    }))
-                })
-                .label_class("pt-2 text-xs text-muted-foreground"),
-        );
+        .child(chart.amounts())
+        .child(chart.names().tick_values((0..6).map(f64::from).collect::<Vec<_>>()));
     card()
         .min_w_0()
         .p_5()
         .gap_4()
         .child(card_header("Cash flow", "Last six months"))
-        .child(view().app_class(tw("h-56 sm:h-64")).child(chart))
-}
-
-fn tooltip(series: Memo<Vec<MonthPoint>>, hovered: Signal<Option<u32>>) -> impl IntoElement {
-    let point = move || {
-        let index = hovered.get()? as usize;
-        series.with(|s| s.get(index).cloned())
-    };
-    view()
-        .rounded(px(12.0))
-        .bg(move || theme().popover)
-        .px_3()
-        .py_2()
-        .ring(px(1.0))
-        .ring_color(|| token("hairline"))
-        .text_xs()
-        .child(
-            text(move || point().map_or("", |p| finance::month_short(&p.key)))
-                .font_weight(FontWeight::MEDIUM)
-                .mb_1(),
-        )
-        .child(
-            text(move || format!("In {}", finance::money(point().map_or(0.0, |p| p.income), Cents::Never)))
-                .tabular_nums()
-                .text_color(|| token("income")),
-        )
-        .child(
-            text(move || format!("Out {}", finance::money(point().map_or(0.0, |p| p.expense), Cents::Never)))
-                .tabular_nums()
-                .text_color(|| token("expense")),
-        )
+        .child(chart.frame(plot, Spread::Points, Tone::Colored))
 }
 
 // ── Spending by category ────────────────────────────────────────────────────
@@ -333,7 +245,7 @@ fn where_it_went(stats: Memo<MonthStats>) -> View {
                             )
                             .child(ui::bar(
                                 move || finance::percent(amount(), max()).max(3.0),
-                                0.8,
+                                || theme().primary.opacity(0.8),
                             ))
                     },
                 ))
@@ -435,7 +347,7 @@ fn entry_row(entry: ReadSignal<Entry>, index: ReadSignal<usize>) -> impl IntoEle
         )
 }
 
-// ── Goals (read-only in the prototype) ──────────────────────────────────────
+// ── Goals (read-only for now) ──────────────────────────────────────
 
 fn goals() -> impl IntoElement {
     let list = || -> Vec<AnyElement> {
@@ -463,7 +375,7 @@ fn goals() -> impl IntoElement {
                                     .tabular_nums(),
                                 ),
                         )
-                        .child(ui::bar(move || finance::percent(current, target).min(100.0), 1.0))
+                        .child(ui::bar(move || finance::percent(current, target).min(100.0), || theme().primary))
                         .child(goal.deadline.as_ref().map(|deadline| {
                             text(format!("Due {deadline}")).text_xs().text_color(muted)
                         }))

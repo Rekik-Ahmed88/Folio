@@ -1,12 +1,14 @@
 //! What a user does, on the real nsh engine without a window. No data folder
-//! is configured, so every test starts from the demo ledger in memory.
+//! is configured, so every test starts from the demo ledger in memory, as it
+//! is on December 22, 2026.
 
 use std::{
     sync::{Mutex, MutexGuard, atomic::Ordering},
     time::Duration,
 };
 
-use folio_nsh::{db::Snapshot, scanner, sync};
+use chrono::NaiveDate;
+use folio_nsh::{db::Snapshot, finance, scanner, sync};
 use nsh_core::{picker::PickedFile, prelude::*};
 use nsh_engine::{EngineConfig, Root};
 use nsh_testing::Headless;
@@ -14,6 +16,7 @@ use nsh_testing::Headless;
 const GONE: Duration = Duration::from_secs(5);
 
 fn start(width: f32, height: f32) -> Headless {
+    finance::FIXED_TODAY.get_or_init(|| NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
     let config = EngineConfig {
         viewport: Size::new(px(width), px(height)),
         ..EngineConfig::new(Root::of::<folio_nsh::App>())
@@ -98,7 +101,7 @@ fn months_change_the_page_and_an_empty_one_says_so() {
 fn a_phone_gets_the_dock_and_the_whole_dialog() {
     let mut app = start(390.0, 844.0);
     app.press("role:button[Budgets]").unwrap();
-    app.wait_for("Not part of this prototype.").unwrap();
+    app.wait_for("Monthly envelope").unwrap();
     app.press("role:button[Overview]").unwrap();
     app.wait_for("Cash flow").unwrap();
     app.press("role:button[Add transaction]").unwrap();
@@ -224,6 +227,95 @@ fn a_csv_file_is_previewed_then_imported() {
     app.wait_for_gone("Import 1 transactions", GONE).unwrap();
 }
 
+// ── Budgets and Insights ────────────────────────────────────────────────────
+
+#[test]
+fn a_budget_is_changed() {
+    let mut app = start(390.0, 844.0);
+    app.press("role:button[Budgets]").unwrap();
+    app.wait_for("$1,084.38 left across categories.").unwrap();
+    assert_eq!(shown(&app, "envelope"), "$3,225.62 of $4,310");
+    assert_eq!(shown(&app, "budget-groceries"), "$206.05 remaining");
+    let mut change = |to: &str| {
+        app.press("role:button[Edit Groceries budget]").unwrap();
+        app.wait_for("label:Groceries budget").unwrap();
+        app.clear("label:Groceries budget").unwrap();
+        app.type_text("label:Groceries budget", to).unwrap();
+        app.press("role:button[Save]").unwrap();
+    };
+    change("300.50");
+    app.wait_for("Groceries budget saved").unwrap();
+    app.wait_for_gone("role:button[Save]", GONE).unwrap();
+    assert_eq!(shown(&app, "budget-groceries"), "$43.45 over");
+    assert_eq!(shown(&app, "envelope"), "$3,225.62 of $4,061");
+    // The Overview follows.
+    app.press("role:button[Overview]").unwrap();
+    app.wait_for("$835").unwrap();
+}
+
+#[test]
+fn a_budget_that_is_no_amount_is_refused() {
+    let mut app = start(1100.0, 800.0);
+    app.press("role:button[Budgets]").unwrap();
+    app.press("role:button[Edit Travel budget]").unwrap();
+    app.clear("label:Travel budget").unwrap();
+    app.press("role:button[Save]").unwrap();
+    app.wait_for("Enter a valid budget.").unwrap();
+    // One category at a time, and leaving changes nothing.
+    app.press("role:button[Edit Health budget]").unwrap();
+    app.wait_for("label:Health budget").unwrap();
+    app.wait_for_gone("label:Travel budget", GONE).unwrap();
+    app.press("role:button[Cancel]").unwrap();
+    assert_eq!(shown(&app, "budget-travel"), "$250 remaining");
+    // Zero takes the budget away.
+    app.press("role:button[Edit Travel budget]").unwrap();
+    app.clear("label:Travel budget").unwrap();
+    app.type_text("label:Travel budget", "0").unwrap();
+    app.submit("label:Travel budget").unwrap();
+    app.wait_for("Travel budget saved").unwrap();
+    assert_eq!(shown(&app, "budget-travel"), "No budget set");
+}
+
+/// With a category's form open, nothing is cut off at a phone's width.
+#[test]
+fn the_budget_form_fits_a_phone() {
+    let mut app = start(360.0, 780.0);
+    app.press("role:button[Budgets]").unwrap();
+    app.press("role:button[Edit Subscriptions budget]").unwrap();
+    app.wait_for("role:button[Cancel]").unwrap();
+    for node in app.screen().layout_nodes() {
+        let right = node.bounds.origin.x + node.bounds.size.width;
+        assert!(right <= px(360.5), "{:?} {:?}", node.test_id, node.bounds);
+    }
+}
+
+#[test]
+fn insights_compare_the_months() {
+    let mut app = start(1100.0, 800.0);
+    app.press("role:button[Insights]").unwrap();
+    // 3,225.62 spent in 22 of 31 days, of 4,310.
+    for line in [
+        "56%",
+        "Above a healthy 20% line",
+        "$147",
+        "22 of 31 days elapsed",
+        "$4,545",
+        "On pace to exceed the envelope",
+        "Housing",
+        "$2,150 · 67% of spend",
+        "Salary",
+        "$7,400 · 100% of income",
+    ] {
+        app.wait_for(line).unwrap();
+    }
+    assert_eq!(shown(&app, "income-delta"), "−$1,200");
+    assert_eq!(shown(&app, "spending-delta"), "−$146.60");
+    app.press("role:button[Next month]").unwrap();
+    for line in ["Needs income this month", "31 of 31 days elapsed", "No expenses yet.", "No income yet."] {
+        app.wait_for(line).unwrap();
+    }
+}
+
 // ── Sync ────────────────────────────────────────────────────────────────────
 
 /// Discovery has one fixed port, so one pairing at a time.
@@ -334,4 +426,18 @@ fn a_scanned_code_connects_at_once() {
     app.wait_for("Synced — 1 new entry").unwrap();
     app.wait_for_gone("role:dialog[Sync devices]", GONE).unwrap();
     assert!(theirs.join().unwrap().is_ok());
+}
+
+#[test]
+fn a_tap_on_a_chart_shows_the_month_until_the_next_one() {
+    let mut app = start(390.0, 844.0);
+    for page in ["Overview", "Insights"] {
+        app.press(&format!("role:button[{page}]")).unwrap();
+        // The middle of the chart: a month before the first entry.
+        app.press("id:months").unwrap();
+        app.wait_for("In $0").unwrap();
+        app.wait_for("Out $0").unwrap();
+        app.press("id:months").unwrap();
+        app.wait_for_gone("In $0", GONE).unwrap();
+    }
 }

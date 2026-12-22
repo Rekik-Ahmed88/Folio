@@ -6,7 +6,7 @@ use nsh_core::prelude::*;
 use rusqlite::Connection;
 
 use crate::{
-    db::{self, Snapshot, Transaction},
+    db::{self, Budget, Snapshot, Transaction},
     finance,
 };
 
@@ -24,15 +24,30 @@ impl Default for Ledger {
             None
         });
         let saved = conn.as_ref().filter(|c| initialized(c)).and_then(|c| {
-            db::load_snapshot(c)
+            let mut data = db::load_snapshot(c)
                 .inspect_err(|error| log::error!("ledger not read: {error}"))
-                .ok()
+                .ok()?;
+            post_recurring(c, &mut data);
+            Some(data)
         });
         Ledger {
             // Fresh install: the demo ledger, written with the first change.
             data: Rc::new(saved.unwrap_or_else(|| finance::seed(finance::today()))),
             conn: conn.map(Rc::new),
         }
+    }
+}
+
+/// Adds this month's recurring entries that are not there yet.
+fn post_recurring(conn: &Connection, data: &mut Snapshot) {
+    let new = finance::recurring(&data.transactions, &finance::month_key(finance::today()));
+    if new.is_empty() {
+        return;
+    }
+    data.transactions.extend(new);
+    finance::sort(&mut data.transactions);
+    if let Err(error) = db::save_snapshot(conn, data) {
+        log::error!("recurring entries not saved: {error}");
     }
 }
 
@@ -100,6 +115,23 @@ pub fn update_transaction(tx: Transaction) -> Result<(), String> {
 
 pub fn delete_transaction(id: &str) -> Result<(), String> {
     change(|all| all.retain(|t| t.id != id))
+}
+
+/// Plans `amount` a month for `category`.
+pub fn set_budget(category: &str, amount: f64) -> Result<(), String> {
+    let data = ledger().get_untracked().data;
+    let mut budgets = data.budgets.clone();
+    match budgets.iter_mut().find(|b| b.category == category) {
+        Some(budget) => budget.amount = amount,
+        None => budgets.push(Budget { category: category.into(), amount }),
+    }
+    replace(Snapshot {
+        budgets,
+        transactions: data.transactions.clone(),
+        accounts: data.accounts.clone(),
+        goals: data.goals.clone(),
+        starting_balance: data.starting_balance,
+    })
 }
 
 /// The ledger as another device gets it.
