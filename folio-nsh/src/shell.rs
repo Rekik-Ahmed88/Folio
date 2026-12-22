@@ -8,7 +8,7 @@ use nsh_core::{
 };
 
 use crate::{
-    accounts, activity, budgets, dock, finance, goals, insights, overview, settings,
+    accounts, activity, budgets, dock, finance, goals, import, insights, overview, settings,
     store::{self, Editor, Month, Page, Sheet, sidebar_open},
     sync_dialog, toasts, transaction_dialog,
     tour::{self, Targets},
@@ -51,6 +51,7 @@ pub fn shell() -> impl IntoElement {
         )
         .child(transaction_dialog::transaction_dialog())
         .child(settings::settings_dialog())
+        .child(import::import_dialog())
         .child(settings::restore_dialog())
         .child(settings::clear_dialog())
         .child(sync_dialog::sync_dialog())

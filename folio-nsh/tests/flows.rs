@@ -548,9 +548,49 @@ fn an_export_brings_a_cleared_ledger_back() {
         vec![PickedFile::new("folio.json", "application/json", file.clone().into())]
     });
     app.press("role:button[Import data]").unwrap();
+    app.press("role:button[Browse files…]").unwrap();
     app.wait_for("Data imported").unwrap();
     assert_eq!(shown(&app, "balance"), "$33,269.94");
     app.wait_for("Emergency fund").unwrap();
+}
+
+#[test]
+fn an_export_is_picked_from_the_list() {
+    let (dir, path) = (scratch("list-data"), scratch("list"));
+    let mut app = open(390.0, 844.0, Some(&dir));
+    app.press("role:button[Skip tour]").unwrap();
+    app.wait_for_gone("role:dialog[Folio tour]", GONE).unwrap();
+    app.press("role:button[Settings]").unwrap();
+    app.press("role:button[Import data]").unwrap();
+    app.wait_for("No exports on this device yet.").unwrap();
+    app.press("role:button[Cancel]").unwrap();
+    app.wait_for("role:dialog[Settings]").unwrap();
+
+    app.on_pick_save_path(Some(path.clone())).unwrap();
+    app.press("role:button[Export data]").unwrap();
+    app.wait_for("Data exported").unwrap();
+    app.press("role:button[Clear all data]").unwrap();
+    app.press("role:button[Clear]").unwrap();
+    app.wait_for("Ledger cleared").unwrap();
+    assert_eq!(shown(&app, "balance"), "$0.00");
+
+    let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+    app.press("role:button[Import data]").unwrap();
+    app.wait_for(&name).unwrap();
+    // Picking a file changes nothing yet.
+    app.press(&name).unwrap();
+    assert_eq!(shown(&app, "balance"), "$0.00");
+    app.press("role:button[Import]").unwrap();
+    app.wait_for("Data imported").unwrap();
+    app.wait_for("role:dialog[Settings]").unwrap();
+    assert_eq!(shown(&app, "balance"), "$33,269.94");
+
+    // A file that is gone is not offered.
+    std::fs::remove_file(&path).unwrap();
+    app.press("role:button[Import data]").unwrap();
+    app.wait_for("No exports on this device yet.").unwrap();
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -560,6 +600,7 @@ fn a_file_that_is_no_ledger_changes_nothing() {
         vec![PickedFile::new("x.json", "application/json", br#"{"transactions":[]}"#.to_vec().into())]
     });
     app.press("role:button[Import data]").unwrap();
+    app.press("role:button[Browse files…]").unwrap();
     app.wait_for("Import failed").unwrap();
     assert_eq!(shown(&app, "balance"), "$33,269.94");
 }
@@ -695,6 +736,7 @@ fn an_imported_ledger_with_other_accounts_shows() {
         vec![PickedFile::new("x.json", "application/json", file.as_bytes().to_vec().into())]
     });
     app.press("role:button[Import data]").unwrap();
+    app.press("role:button[Browse files…]").unwrap();
     app.wait_for("Data imported").unwrap();
     assert_eq!(shown(&app, "account-name"), "Bank");
     assert_eq!(shown(&app, "balance"), "$50.00");

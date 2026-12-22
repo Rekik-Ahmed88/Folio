@@ -59,8 +59,10 @@ icons! {
     COMPASS = "icons/compass.svg",
     DOWNLOAD = "icons/download.svg",
     ELLIPSIS = "icons/ellipsis.svg",
+    FILE_JSON = "icons/file-json.svg",
     FILE_UP = "icons/file-up.svg",
     FOLD = "icons/fold.svg",
+    FOLDER_OPEN = "icons/folder-open.svg",
     GRID = "icons/layout-grid.svg",
     KEY_ROUND = "icons/key-round.svg",
     KEYBOARD = "icons/keyboard.svg",
@@ -138,6 +140,7 @@ pub fn btn(variant: Variant) -> ButtonElement {
         .transition()
         .duration(150.0)
         .active(|s| s.scale(0.96))
+        .disabled_style(|s| s.opacity(0.4))
         .focus_visible(|s| s.ring(px(2.0)).ring_color(move || theme().ring.opacity(0.7)));
     match variant {
         Variant::Primary => base

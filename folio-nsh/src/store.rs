@@ -330,6 +330,7 @@ pub enum Sheet {
     Settings,
     Sync,
     Accounts,
+    Import,
     /// Asks before the demo replaces the ledger.
     Restore,
     /// Asks before the ledger is emptied.

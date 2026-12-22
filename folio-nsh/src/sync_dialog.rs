@@ -306,7 +306,6 @@ fn join(step: Signal<Step>) -> View {
                     btn(Variant::Primary)
                         .flex_1()
                         .disabled(move || !ready())
-                        .disabled_style(|s| s.opacity(0.4))
                         .on_press(connect)
                         .child(
                             when(connecting, || spinner(|| theme().primary_foreground)).otherwise(

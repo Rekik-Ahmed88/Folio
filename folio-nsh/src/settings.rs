@@ -4,21 +4,16 @@
 use nsh_base::theme;
 use nsh_core::{
     element::{AdaptiveColor, ImageAsset},
-    file_dialog::FileFilter,
-    picker::{FilePickRequest, PickedStatus},
     platform::Appearance,
     prelude::*,
 };
 
 use crate::{
-    export, finance,
+    exports, finance,
     store::{self, Sheet},
     toasts, tour,
     ui::{self, SERIF, Variant, btn, icon, modal, modal_choice, modal_header, muted},
 };
-
-/// A larger file is no ledger.
-const MAX_LEDGER_BYTES: u64 = 50 * 1024 * 1024;
 
 pub fn restore_dialog() -> impl IntoElement {
     question(
@@ -59,7 +54,7 @@ pub fn settings_dialog() -> impl IntoElement {
                     .child(when(dark, || entry(ui::SUN, "Light mode", toggle_theme))
                         .otherwise(|| entry(ui::MOON, "Dark mode", toggle_theme)))
                     .child(entry(ui::UPLOAD, "Export data", export_data))
-                    .child(entry(ui::DOWNLOAD, "Import data", import_data))
+                    .child(entry(ui::DOWNLOAD, "Import data", || open(Sheet::Import)))
                     .child(entry(ui::ARROW_LEFT_RIGHT, "Sync", || open(Sheet::Sync)))
                     .child(entry(ui::WALLET, "Switch account", || open(Sheet::Accounts)))
                     .child(entry(ui::ROTATE_CCW, "Restore demo", || open(Sheet::Restore)))
@@ -126,14 +121,13 @@ fn question(
     })
 }
 
-// The two below go on when Settings closes before they are done.
-
+/// Goes on when Settings closes before it is done.
 fn export_data() {
     let name = format!("folio-export-{}.json", finance::today().format("%Y-%m-%d"));
     Owner::detached().run(|| {
         spawn(async move {
             let saved = match store::export_json() {
-                Ok(text) => export::save(name, text).await,
+                Ok(text) => exports::save(name, text).await,
                 Err(error) => Err(error),
             };
             match saved {
@@ -142,31 +136,6 @@ fn export_data() {
                 Err(error) => {
                     log::error!("not exported: {error}");
                     toasts::show("Export failed");
-                }
-            }
-        });
-    });
-}
-
-fn import_data() {
-    let request = FilePickRequest::new(false, 1)
-        .filter(FileFilter::new("JSON", ["json"]))
-        .max_size(MAX_LEDGER_BYTES);
-    Owner::detached().run(|| {
-        spawn(async move {
-            let files = pick_files(request).await;
-            let Some(file) = files.first() else {
-                return;
-            };
-            let read = match file.status {
-                PickedStatus::Read => std::str::from_utf8(&file.data).map_err(|e| e.to_string()),
-                _ => Err("the file could not be read".to_owned()),
-            };
-            match read.and_then(store::import_json) {
-                Ok(()) => toasts::show("Data imported"),
-                Err(error) => {
-                    log::error!("not imported: {error}");
-                    toasts::show("Import failed");
                 }
             }
         });
